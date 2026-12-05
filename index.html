@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Light Lab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{--bg:#0b0d12;--card:#151924;--line:#252b3a;--txt:#eef1f7;--dim:#8b93a7;--acc:#7c5cff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{position:sticky;top:0;z-index:5;padding:12px 14px;background:rgba(11,13,18,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .hrow{display:flex;gap:12px;align-items:center}
+  #swatch{width:40px;height:40px;border-radius:50%;background:#000;flex:none}
+  h1{font-size:17px;margin:0}
+  #status{font-size:12px;color:var(--dim)}
+  #now{font-size:12px;color:var(--txt);opacity:.8}
+  nav{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
+  nav button{flex:none;padding:7px 12px;border-radius:999px;font-size:13px}
+  nav button.on{background:var(--acc);border-color:var(--acc)}
+  main{padding:14px 14px 110px;max-width:780px;margin:auto}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 10px}
+  button{font:inherit;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+  button:active{transform:scale(.97)}
+  button.primary{background:var(--acc);border-color:var(--acc);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .card{position:relative;text-align:left;padding:10px 10px 10px;min-height:74px;border-radius:12px}
+  .card.on{outline:2px solid var(--acc);background:#262046}
+  .card .nm{font-weight:600;font-size:14px;padding-right:22px}
+  .card small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+  .bar{display:flex;height:8px;border-radius:5px;overflow:hidden;margin-top:8px}
+  .bar i{flex:1}
+  .star{position:absolute;top:6px;right:6px;font-size:18px;line-height:1;color:#555;background:none;border:none;padding:2px}
+  .star.fav{color:#ffd24a}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{font-size:13px;color:var(--dim)}
+  input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)}
+  input[type=color]{width:52px;height:40px;border:none;background:none;padding:0}
+  input[type=time],input[type=number],input[type=search],select{font:inherit;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:8px;padding:8px}
+  input[type=search]{width:100%}
+  .catt{font-size:13px;color:var(--dim);margin:14px 0 6px;font-weight:600}
+  #log{font:11px ui-monospace,Menlo,monospace;color:var(--dim);max-height:120px;overflow:auto;white-space:pre-wrap}
+  .warn{color:#ffb86b;font-size:13px}
+  .tab{display:none}.tab.show{display:block}
+  .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,18,.96);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:6}
+  .dock input{flex:1}
+  .note{font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div id="swatch"></div>
+    <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="now"></div></div>
+    <button id="connect" class="primary">Connect</button>
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main>
+  <p id="nobt" class="warn" hidden>This browser can't use Bluetooth. Open this page in Chrome on Android or a Mac.</p>
+
+  <div class="tab" data-tab="themes">
+    <input id="q" type="search" placeholder="Search themes: christmas, longhorns, ocean…">
+    <div id="themeList"></div>
+  </div>
+
+  <div class="tab" data-tab="favs">
+    <section><h2>Your favorites</h2><p class="note" id="favEmpty">Tap the ☆ on any theme to add it here.</p><div class="grid" id="favList"></div></section>
+    <section><h2>My Show: rotate through favorites</h2>
+      <div class="row"><label>Switch every</label><select id="showMin"><option value="0.5">30 sec</option><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="60">1 hour</option></select>
+      <label><input type="checkbox" id="showShuffle"> Shuffle</label>
+      <button id="showBtn" class="primary">Start show</button></div>
+    </section>
+  </div>
+
+  <div class="tab" data-tab="color">
+    <section><h2>Solid color</h2>
+      <div class="row"><input id="pick" type="color" value="#7c5cff"><div class="row" id="presets"></div></div>
+    </section>
+    <section><h2>White tones</h2><div class="row" id="whites"></div></section>
+    <section><h2>Build your own theme</h2>
+      <div class="row" id="customCols"></div>
+      <div class="row" style="margin-top:10px">
+        <select id="customStyle"><option value="fade">Fade</option><option value="jump">Jump</option><option value="breathe">Breathe</option><option value="strobe">Strobe</option><option value="twinkle">Twinkle</option></select>
+        <button id="addCol">+ color</button><button id="playCustom">Play</button><button id="saveCustom" class="primary">Save to favorites</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="tab" data-tab="schedule">
+    <section><h2>Daily schedule</h2>
+      <div class="row"><label><input type="checkbox" id="schOn"> Turn on at</label><input type="time" id="schOnT" value="18:00">
+        <label>with</label><select id="schTheme"></select></div>
+      <div class="row" style="margin-top:10px"><label><input type="checkbox" id="schOff"> Turn off at</label><input type="time" id="schOffT" value="23:30"></div>
+      <div class="row" style="margin-top:10px"><label><input type="checkbox" id="schHoliday"> Auto-pick today's holiday / gameday theme when it turns on</label></div>
+      <p class="note">The schedule runs while Light Lab is open (it keeps the screen awake). The strip remembers its last color when it loses power.</p>
+    </section>
+    <section><h2>Sleep timer</h2>
+      <div class="row"><select id="sleepMin"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select><button id="sleepBtn">Start sleep timer</button><span id="sleepLeft" class="note"></span></div>
+    </section>
+  </div>
+
+  <div class="tab" data-tab="strip">
+    <section><h2>Built-in strip modes</h2><p class="note">These run on the strip's own chip, so they keep going after you close the app.</p><div class="grid" id="modes"></div></section>
+    <section><h2>Music sync (this device's microphone)</h2>
+      <div class="row"><button id="music" class="primary">Start music sync</button><label>Sensitivity</label><input id="sens" type="range" min="1" max="100" value="60"></div>
+    </section>
+    <section><h2>Log</h2><div id="log"></div></section>
+  </div>
+</main>
+
+<div class="dock">
+  <button id="pwr">⏻</button>
+  <span style="font-size:18px">☀︎</span><input id="bri" type="range" min="1" max="100" value="100" title="Brightness">
+  <span style="font-size:16px">⏩</span><input id="spd" type="range" min="1" max="100" value="50" title="Speed">
+</div>
+
+<script>
+"use strict";
+// ===== Bluetooth protocol: Lotus Lantern / ELK-BLEDOM controllers (service FFF0, write char FFF3) =====
+const SERVICES=[{svc:0xfff0,chr:0xfff3},{svc:0xffe0,chr:0xffe1}];
+const CMD={
+  on:()=>[0x7e,0x00,0x04,0xf0,0x00,0x01,0xff,0x00,0xef],
+  off:()=>[0x7e,0x00,0x04,0x00,0x00,0x00,0xff,0x00,0xef],
+  rgb:(r,g,b)=>[0x7e,0x00,0x05,0x03,r,g,b,0x00,0xef],
+  bri:v=>[0x7e,0x00,0x01,v,0x00,0x00,0x00,0x00,0xef],
+  mode:m=>[0x7e,0x00,0x03,m,0x03,0x00,0x00,0x00,0xef],
+  speed:v=>[0x7e,0x00,0x02,v,0x00,0x00,0x00,0x00,0xef],
+};
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem("ll_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ll_"+k,JSON.stringify(v))}catch(e){}}};
+const log=m=>{const l=$("#log");l.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+l.textContent).slice(0,5000)};
+const status=t=>$("#status").textContent=t;
+let dev=null,chr=null,busy=false,pending=null,connected=false,powered=true,wantConnected=false;
+const q=[];
+async function pump(){
+  if(busy||!chr)return;busy=true;
+  try{while(q.length||pending){
+    const b=q.length?q.shift():(()=>{const p=pending;pending=null;return p})();
+    const d=new Uint8Array(b);
+    if(chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(d); else await chr.writeValue(d);
+    await new Promise(r=>setTimeout(r,14));
+  }}catch(e){log("write error: "+e.message)}
+  busy=false;
+}
+const send=b=>{q.push(b);pump()};
+const cl=v=>Math.max(0,Math.min(255,Math.round(v||0)));
+function frame(r,g,b){r=cl(r);g=cl(g);b=cl(b);
+  const c=`rgb(${r},${g},${b})`;$("#swatch").style.background=c;$("#swatch").style.boxShadow=`0 0 28px ${c}`;
+  pending=CMD.rgb(r,g,b);pump();}
+
+async function attach(d){
+  dev=d;
+  dev.addEventListener("gattserverdisconnected",onDisc);
+  status("Connecting to "+(dev.name||"strip")+"…");
+  const server=await dev.gatt.connect();
+  chr=null;
+  for(const s of SERVICES){try{chr=await (await server.getPrimaryService(s.svc)).getCharacteristic(s.chr);break}catch(e){}}
+  if(!chr) throw new Error("control channel not found");
+  if(/^MELK|^MODELX/i.test(dev.name||"")){await chr.writeValue(new Uint8Array([0x7e,0x07,0x83]));await new Promise(r=>setTimeout(r,1000));await chr.writeValue(new Uint8Array([0x7e,0x04,0x04]));}
+  connected=true;wantConnected=true;status("Connected: "+(dev.name||"strip"));log("connected "+(dev.name||"")+" "+dev.id);
+  send(CMD.on());powered=true;send(CMD.bri(+$("#bri").value));
+  $("#connect").textContent="Connected";
+}
+async function connect(){
+  if(!navigator.bluetooth){$("#nobt").hidden=false;return}
+  try{
+    status("Pick your strip (BLEDOM)…");
+    const d=await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:"BLEDOM"},{namePrefix:"ELK"},{namePrefix:"MELK"},{namePrefix:"LEDBLE"},{namePrefix:"LED"},{namePrefix:"XSL"},{services:[0xfff0]}],
+      optionalServices:SERVICES.map(s=>s.svc)});
+    await attach(d);
+  }catch(e){status("Not connected");log("connect: "+e.message)}
+}
+async function onDisc(){
+  connected=false;chr=null;$("#connect").textContent="Connect";
+  if(!wantConnected){status("Disconnected");return}
+  status("Signal lost, reconnecting…");log("disconnected, retrying");
+  for(let i=0;i<20&&wantConnected&&!connected;i++){
+    await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),8000)));
+    try{await attach(dev);return}catch(e){log("retry "+(i+1)+": "+e.message)}
+  }
+  status("Disconnected — tap Connect");
+}
+async function autoReconnect(){ // reuse a strip this browser already paired with
+  try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();
+    if(ds.length){log("found saved strip "+(ds[0].name||""));await attach(ds[0]);}}catch(e){log("auto-reconnect: "+e.message)}
+}
+
+// ===== Animation engine =====
+const hsv=(h,s,v)=>{h=((h%1)+1)%1;const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),u=v*(1-(1-f)*s);const[r,g,b]=[[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][i%6];return[r*255,g*255,b*255]};
+const hex=h=>{const n=parseInt(h.replace("#",""),16);return[n>>16,(n>>8)&255,n&255]};
+const mix=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);
+const ease=k=>0.5-0.5*Math.cos(Math.PI*Math.max(0,Math.min(1,k)));
+const noise=(()=>{const p=[];for(let i=0;i<1024;i++)p[i]=Math.random();return x=>{const i=Math.floor(x),f=x-i;return p[i&1023]+(p[(i+1)&1023]-p[i&1023])*ease(f)}})();
+// palette styles: every theme = colors + a style
+const STYLE={
+  solid:(c)=>()=>c[0],
+  fade:(c,o)=>t=>{const hold=o.hold??1.5,fd=o.fade??2,per=hold+fd,n=c.length,x=t%(per*n),i=Math.floor(x/per),f=x-i*per;return f<hold?c[i]:mix(c[i],c[(i+1)%n],ease((f-hold)/fd))},
+  jump:(c,o)=>t=>c[Math.floor(t/(o.hold??1))%c.length],
+  breathe:(c,o)=>t=>{const per=o.per??5,i=Math.floor(t/per)%c.length,k=ease(Math.sin(Math.PI*(t%per)/per));return c[i].map(x=>x*(0.06+0.94*k))},
+  strobe:(c,o)=>t=>{const r=o.rate??6,i=Math.floor(t*r/2)%c.length;return (t*r)%2<1?c[i]:[0,0,0]},
+  twinkle:(c,o)=>(t,s)=>{const i=Math.floor(t*(o.rate??3));if(s.i!==i){s.i=i;s.a=s.b||c[0];s.b=c[Math.floor(Math.random()*c.length)];s.t=t}const k=ease((t-s.t)*(o.rate??3)*2);const v=0.75+0.25*noise(t*7);return mix(s.a,s.b,k).map(x=>x*v)},
+  flicker:(c)=>t=>{const n=noise(t*6)*0.6+noise(t*17+9)*0.4;return mix(c[0],c[1]||c[0],n).map(x=>x*(0.6+0.4*n))},
+};
+const T=(name,cat,colors,style="fade",o={},tags="")=>({name,cat,colors:colors.map(hex),hexes:colors,style,o,tags:(name+" "+cat+" "+tags).toLowerCase(),fn:STYLE[style](colors.map(hex),o)});
+const FX=(name,cat,fn,bar,tags="")=>({name,cat,fn,hexes:bar,style:"effect",tags:(name+" "+cat+" "+tags).toLowerCase(),fx:true});
+
+const THEMES=[
+ // ---- Animated effects (custom-coded) ----
+ FX("Rainbow Flow","✨ Effects",t=>hsv(t*0.08,1,1),["#f00","#ff0","#0f0","#0ff","#00f","#f0f"]),
+ FX("Aurora","✨ Effects",t=>hsv(0.33+0.42*noise(t*0.35),0.85,0.35+0.65*noise(t*0.6+50)),["#00ff88","#00c8ff","#8a2be2"],"northern lights"),
+ FX("Fireplace","✨ Effects",t=>{const n=noise(t*6)*0.6+noise(t*17+9)*0.4;return[255*(0.75+0.25*n),70*n*n+20*n,0]},["#ff3000","#ff7a00","#ffb000"],"fire flame cozy"),
+ FX("Candlelight","✨ Effects",t=>{const n=0.7+0.3*noise(t*3.5);return[255*n,110*n,18*n]},["#ff9a30","#ff7a10"],"cozy calm"),
+ FX("Ocean Waves","✨ Effects",t=>mix([0,30,120],[0,190,200],ease((Math.sin(t*0.9)+1)/2)*0.8+0.2*noise(t*2)),["#001e78","#00bec8"],"sea water"),
+ FX("Lightning Storm","✨ Effects",(t,s)=>{if(s.next==null||t<(s.lt||0))s.next=t+2+Math.random()*5;s.lt=t;if(t>s.next){s.f=t;s.next=t+1.5+Math.random()*7;s.d=Math.random()<.5}const d=t-(s.f??-9),f=Math.exp(-d*14)+(s.d&&d>.12?Math.exp(-(d-.12)*16):0);return d<1?mix([8,10,40],[230,235,255],Math.min(1,f)):[8,10,40+12*noise(t)]},["#080a28","#e6ebff"],"thunder"),
+ FX("Heartbeat","✨ Effects",t=>{const x=t%1.2,p=Math.exp(-((x-.1)**2)/.002)+.7*Math.exp(-((x-.32)**2)/.002);return[255*Math.min(1,.08+p),0,8*p]},["#ff0000","#300000"],"love"),
+ FX("Police","✨ Effects",t=>{const x=(t*4)%2,on=(x%.5)<.25;return x<1?(on?[255,0,0]:[0,0,0]):(on?[0,0,255]:[0,0,0])},["#f00","#00f"],"cop siren"),
+ FX("Party Strobe","✨ Effects",(t,s)=>{const i=Math.floor(t*6);if(s.i!==i){s.i=i;s.c=hsv(Math.random(),1,1)}return s.c},["#f0f","#0ff","#ff0"],"club rave"),
+ FX("Matrix","✨ Effects",t=>{const n=noise(t*9);return[0,60+195*(n>.55?n:n*.4),20*n]},["#003300","#00ff40"],"hacker"),
+ FX("Sunrise Wake-up","✨ Effects",t=>{const k=Math.min(1,t/600);return mix(mix([0,0,0],[180,30,0],Math.min(1,k*2)),[255,190,120],Math.max(0,k*2-1))},["#000","#b41e00","#ffbe78"],"alarm morning 10 minutes"),
+ FX("Lava Lamp","✨ Effects",t=>hsv(0.92+0.12*noise(t*0.4),1,0.5+0.5*noise(t*0.7+20)),["#ff0050","#ff4000","#ff0090"]),
+ FX("Galaxy","✨ Effects",t=>hsv(0.62+0.2*noise(t*0.3),0.9,0.25+0.75*noise(t*1.3+80)**2),["#1a0050","#5000c8","#ff00c8"],"space stars"),
+ FX("Disco","✨ Effects",(t,s)=>{const i=Math.floor(t*2.5);if(s.i!==i){s.i=i;s.a=s.b||[255,0,255];s.b=hsv(Math.random(),1,1)}return mix(s.a,s.b,ease((t*2.5)%1*3))},["#f0f","#0ff","#ff0","#f00"]),
+ // ---- Holidays ----
+ T("Christmas Classic","🎄 Holidays",["#ff0000","#00c020","#ffffff"],"fade",{hold:2,fade:1.5},"xmas december"),
+ T("Christmas Twinkle","🎄 Holidays",["#ff0000","#00c020","#ffb050","#ffffff"],"twinkle",{rate:2},"xmas december"),
+ T("Candy Cane","🎄 Holidays",["#ff0000","#ffffff"],"jump",{hold:0.8},"xmas peppermint"),
+ T("Winter Wonderland","🎄 Holidays",["#ffffff","#80d0ff","#2060ff"],"fade",{hold:2,fade:3},"snow frozen ice"),
+ T("Hanukkah","🎄 Holidays",["#0038ff","#ffffff","#80b0ff"],"fade",{hold:2,fade:2},"chanukah"),
+ T("New Year's Eve","🎄 Holidays",["#ffd700","#ffffff","#c0c0ff"],"strobe",{rate:5},"nye party"),
+ T("Valentine's Day","🎄 Holidays",["#ff0040","#ff60a0","#ffffff"],"breathe",{per:4},"love february"),
+ T("St. Patrick's Day","🎄 Holidays",["#00b030","#40ff60","#ffd700"],"fade",{hold:1.5,fade:2},"irish march"),
+ T("Easter","🎄 Holidays",["#ffb0d0","#b0e0ff","#fff0a0","#c8a0ff"],"fade",{hold:2,fade:3},"spring pastel april"),
+ T("Cinco de Mayo","🎄 Holidays",["#00a050","#ffffff","#ff0020"],"fade",{hold:1.5,fade:1.5},"mexico may"),
+ T("Memorial Day","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"fade",{hold:3,fade:3},"may"),
+ T("Fourth of July","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"fade",{hold:1.5,fade:1},"independence usa july america"),
+ T("Fireworks","🎄 Holidays",["#ff0000","#ffffff","#0030ff","#ffd700"],"strobe",{rate:7},"july nye"),
+ T("Halloween","🎄 Holidays",["#ff6000","#8000ff","#30ff00"],"fade",{hold:1.5,fade:1.5},"spooky october"),
+ T("Haunted House","🎄 Holidays",["#ff5000","#200040"],"flicker",{},"spooky october halloween"),
+ T("Día de los Muertos","🎄 Holidays",["#ff00a0","#ff8000","#ffd000","#8000ff"],"fade",{hold:1.5,fade:2},"day of the dead november"),
+ T("Thanksgiving","🎄 Holidays",["#ff6a00","#ffa000","#b03000","#ffd060"],"fade",{hold:2,fade:3},"fall autumn november"),
+ T("Diwali","🎄 Holidays",["#ffb000","#ff4000","#ff00a0"],"twinkle",{rate:2},"festival of lights"),
+ T("Mardi Gras","🎄 Holidays",["#8000c0","#00b040","#ffd000"],"jump",{hold:0.8},"february"),
+ T("Pride","🎄 Holidays",["#ff0000","#ff8000","#ffee00","#00c000","#0040ff","#8000c0"],"fade",{hold:1,fade:1},"june rainbow"),
+ T("Mother's Day","🎄 Holidays",["#ff80c0","#ffffff","#ff40a0"],"breathe",{per:5},"may"),
+ T("Veterans Day","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"breathe",{per:5},"november"),
+ // ---- Texas teams ----
+ T("Texas Longhorns","🏈 Texas Teams",["#bf5700","#ffffff"],"fade",{hold:2,fade:1.5},"ut austin hook em burnt orange"),
+ T("Longhorns Gameday","🏈 Texas Teams",["#bf5700","#ffffff"],"strobe",{rate:4},"ut austin hook em"),
+ T("Dallas Cowboys","🏈 Texas Teams",["#0040ff","#c0c8d0","#ffffff"],"fade",{hold:2,fade:1.5},"nfl"),
+ T("Houston Texans","🏈 Texas Teams",["#03202f","#a71930","#ffffff"],"fade",{hold:2,fade:1.5},"nfl"),
+ T("Texas A&M","🏈 Texas Teams",["#600010","#ffffff"],"fade",{hold:2,fade:1.5},"aggies gig em maroon"),
+ T("Baylor Bears","🏈 Texas Teams",["#004030","#ffb800"],"fade",{hold:2,fade:1.5},"sic em"),
+ T("TCU","🏈 Texas Teams",["#4d1979","#ffffff"],"fade",{hold:2,fade:1.5},"horned frogs"),
+ T("Texas Tech","🏈 Texas Teams",["#cc0000","#000000","#ffffff"],"fade",{hold:2,fade:1.5},"red raiders"),
+ T("Austin FC","🏈 Texas Teams",["#00b140","#000000"],"fade",{hold:2,fade:1.5},"mls soccer verde"),
+ T("San Antonio Spurs","🏈 Texas Teams",["#c4ced4","#000000","#ffffff"],"fade",{hold:2,fade:1.5},"nba"),
+ T("Dallas Mavericks","🏈 Texas Teams",["#0053bc","#b8c4ca","#002b5e"],"fade",{hold:2,fade:1.5},"mavs nba"),
+ T("Houston Rockets","🏈 Texas Teams",["#ce1141","#ffffff"],"fade",{hold:2,fade:1.5},"nba"),
+ T("Houston Astros","🏈 Texas Teams",["#eb6e1f","#002d62"],"fade",{hold:2,fade:1.5},"mlb"),
+ T("Texas Rangers","🏈 Texas Teams",["#003278","#c0111f","#ffffff"],"fade",{hold:2,fade:1.5},"mlb"),
+ // ---- Utah teams ----
+ T("Utah Utes","🏔 Utah Teams",["#cc0000","#ffffff"],"fade",{hold:2,fade:1.5},"university of utah"),
+ T("BYU Cougars","🏔 Utah Teams",["#002e5d","#ffffff"],"fade",{hold:2,fade:1.5},"byu"),
+ T("Utah Jazz","🏔 Utah Teams",["#4b0082","#00b04f","#ffc000"],"fade",{hold:2,fade:1.5},"nba"),
+ T("Utah State","🏔 Utah Teams",["#0f2439","#c0c8d0"],"fade",{hold:2,fade:1.5},"aggies"),
+ // ---- TV & movie vibes (original names; tags let you search by show title) ----
+ FX("Upside Down","🎬 TV & Movie Vibes",(t,s)=>{const n=noise(t*4);if(Math.random()<0.004)s.f=t;const fl=s.f!=null&&t-s.f<0.25&&(t*30%2<1);return fl?[255,40,30]:[150*n*n+20,4,10+18*n]},["#200008","#ff2a1e","#0a0010"],"stranger things 80s horror"),
+ T("Neon Noir City","🎬 TV & Movie Vibes",["#ff6a00","#00c8c8","#ff0080","#1a0040"],"fade",{hold:2,fade:3},"blade runner cyberpunk rain"),
+ T("Grid Runner","🎬 TV & Movie Vibes",["#00e8ff","#ff7a00"],"fade",{hold:1.2,fade:0.8},"tron legacy"),
+ T("Desert Lab","🎬 TV & Movie Vibes",["#3ad0ff","#f2c200","#2a7a2a"],"fade",{hold:2,fade:2.5},"breaking bad blue crystal albuquerque"),
+ T("Pastel Hotel","🎬 TV & Movie Vibes",["#ff8fb4","#a050c0","#e02840","#ffd0e0"],"fade",{hold:2,fade:3},"grand budapest wes anderson"),
+ T("Red Light Green Light","🎬 TV & Movie Vibes",["#ff2a7a","#00a88a"],"jump",{hold:1.5},"squid game"),
+ T("Glitter Haze","🎬 TV & Movie Vibes",["#8a2be2","#ff3cac","#2b86ff"],"twinkle",{rate:2.5},"euphoria"),
+ T("Vice City","🎬 TV & Movie Vibes",["#ff2d95","#00e5d4","#ff9f1c"],"fade",{hold:2,fade:2},"miami vice gta"),
+ T("Dream House","🎬 TV & Movie Vibes",["#ff2ea6","#ff8ccf","#ffffff"],"fade",{hold:2,fade:2},"barbie"),
+ T("Gothic Academy","🎬 TV & Movie Vibes",["#3a005a","#000000","#9a00ff"],"breathe",{per:6},"wednesday addams"),
+ T("Dragonfire","🎬 TV & Movie Vibes",["#ff2000","#ff8a00"],"flicker",{},"game of thrones house of the dragon"),
+ T("The Long Night","🎬 TV & Movie Vibes",["#9ad8ff","#1a3aff","#ffffff"],"breathe",{per:7},"game of thrones winter white walkers"),
+ T("Macrodata","🎬 TV & Movie Vibes",["#1fb8a8","#e8f4f0","#0a3a5a"],"fade",{hold:3,fade:3},"severance lumon office"),
+ T("Fungal Glow","🎬 TV & Movie Vibes",["#c8ff40","#ff7a00","#203010"],"flicker",{},"the last of us"),
+ T("Spice Desert","🎬 TV & Movie Vibes",["#ff8a1c","#c84a00","#40a0ff"],"fade",{hold:3,fade:3},"dune arrakis"),
+ FX("Bioluminescent Night","🎬 TV & Movie Vibes",t=>hsv(0.5+0.28*noise(t*0.5),0.9,0.2+0.8*noise(t*2+30)**1.5),["#00e0ff","#6a00ff","#00ffa0"],"avatar pandora"),
+ FX("Saber Duel","🎬 TV & Movie Vibes",(t,s)=>{const c=Math.floor(t/1.2)%2?[255,0,0]:[0,60,255];const hit=(t%1.2)<0.08;return hit?[255,255,255]:c.map(x=>x*(0.85+0.15*noise(t*20)))},["#ff0000","#ffffff","#003cff"],"star wars lightsaber"),
+ T("Ecto Green","🎬 TV & Movie Vibes",["#7dff00","#00ff60"],"breathe",{per:3},"ghostbusters slime"),
+ T("Lion House","🎬 TV & Movie Vibes",["#a00010","#ffb000"],"fade",{hold:2,fade:2},"harry potter gryffindor"),
+ T("Serpent House","🎬 TV & Movie Vibes",["#0a6a2a","#c0c8d0"],"fade",{hold:2,fade:2},"harry potter slytherin"),
+ FX("Multiverse Glitch","🎬 TV & Movie Vibes",(t,s)=>{const i=Math.floor(t*5);if(s.i!==i){s.i=i;s.c=[[255,0,170],[0,230,255],[255,230,0],[255,0,60]][Math.floor(Math.random()*4)];s.g=Math.random()<.3}return s.g&&(t*40%2<1)?[255,255,255]:s.c},["#ff00aa","#00e6ff","#ffe600"],"spider-verse spiderman comic"),
+ T("Red Room","🎬 TV & Movie Vibes",["#b00010","#300000"],"breathe",{per:6},"twin peaks lynch"),
+ T("Springfield","🎬 TV & Movie Vibes",["#ffd90f","#2f64d6","#ff5aa0"],"jump",{hold:1.5},"the simpsons cartoon"),
+ T("Mushroom Kingdom","🎬 TV & Movie Vibes",["#ff0000","#0050ff","#ffd000","#00c000"],"jump",{hold:0.9},"mario video game"),
+ // ---- Unexpected color combos ----
+ T("Dragon Fruit","🎨 Unexpected Combos",["#ff1a8c","#8aff1a"],"fade",{hold:2,fade:2}),
+ T("Koi Pond","🎨 Unexpected Combos",["#ff6a00","#00a8a8","#ffffff"],"fade",{hold:2,fade:3}),
+ T("Black-Light Poster","🎨 Unexpected Combos",["#6a00ff","#d0ff00","#ff00d4"],"fade",{hold:1.5,fade:1.5},"uv"),
+ T("Jellyfish Bloom","🎨 Unexpected Combos",["#ff5ad0","#7a3cff","#00d8ff"],"breathe",{per:5}),
+ T("Peach & Teal","🎨 Unexpected Combos",["#ff9a6a","#00b4b4"],"fade",{hold:3,fade:3}),
+ T("Mint & Coral","🎨 Unexpected Combos",["#4dffb0","#ff6a5a"],"fade",{hold:3,fade:3}),
+ T("Absinthe","🎨 Unexpected Combos",["#8aff00","#ffc000","#004a20"],"fade",{hold:2,fade:3}),
+ T("Ultraviolet Lime","🎨 Unexpected Combos",["#4b00ff","#b8ff00"],"jump",{hold:1.2}),
+ T("Blood Moon","🎨 Unexpected Combos",["#ff3000","#600000","#ff8a40"],"breathe",{per:7}),
+ T("Rose Gold","🎨 Unexpected Combos",["#ff9a8a","#ffc08a","#ff7aa0"],"fade",{hold:3,fade:4}),
+ T("Cyber Yellow","🎨 Unexpected Combos",["#ffe600","#ff00a0","#00e5ff"],"jump",{hold:0.7},"cyberpunk 2077"),
+ T("Peacock","🎨 Unexpected Combos",["#0050a0","#00a890","#5aff4a","#8a00c0"],"fade",{hold:2,fade:3}),
+ T("Cotton Candy","🎨 Unexpected Combos",["#ff9ad8","#9ad8ff"],"fade",{hold:2,fade:3}),
+ T("Sour Candy","🎨 Unexpected Combos",["#ff2a00","#ffe600","#00ff40","#0080ff"],"jump",{hold:0.5}),
+ T("Toxic Waste","🎨 Unexpected Combos",["#9aff00","#7a00ff"],"flicker"),
+ T("Golden Hour","🎨 Unexpected Combos",["#ffb000","#ff6a3c","#ffd88a"],"fade",{hold:3,fade:5}),
+ T("Mermaid Lagoon","🎨 Unexpected Combos",["#00ffc8","#0090ff","#c000ff"],"fade",{hold:2,fade:3}),
+ T("Lavender Haze","🎨 Unexpected Combos",["#b48aff","#ff9ad0","#7a5aff"],"breathe",{per:6}),
+ T("Arctic Fox","🎨 Unexpected Combos",["#e0f8ff","#8ab4ff","#ffffff"],"twinkle",{rate:1.5}),
+ T("Inferno & Ice","🎨 Unexpected Combos",["#ff3000","#00c8ff"],"fade",{hold:1.5,fade:1.5}),
+ // ---- Seasons ----
+ T("Spring Bloom","🍂 Seasons",["#ffb0d0","#a0ff80","#fff080"],"fade",{hold:2,fade:3}),
+ T("Summer Sunset","🍂 Seasons",["#ff8000","#ff3c50","#c81e8c","#5a14a0"],"fade",{hold:2,fade:4}),
+ T("Fall Leaves","🍂 Seasons",["#ff6000","#c03000","#ffb000","#802000"],"fade",{hold:2,fade:3},"autumn"),
+ T("Winter Ice","🍂 Seasons",["#c0f0ff","#4080ff","#ffffff"],"fade",{hold:2,fade:3},"snow cold"),
+ // ---- Everyday / moods ----
+ T("Warm White","🏡 Everyday",["#ffb46b"],"solid",{},"accent porch"),
+ T("Soft White","🏡 Everyday",["#ffd8a8"],"solid"),
+ T("Daylight","🏡 Everyday",["#fff0e0"],"solid",{},"focus work"),
+ T("Movie Night","🏡 Everyday",["#461600"],"solid",{},"dim"),
+ T("Chill","🏡 Everyday",["#3c28ff","#00a0ff","#8a00ff"],"fade",{hold:3,fade:5},"relax"),
+ T("Romance","🏡 Everyday",["#ff0040","#a00060"],"breathe",{per:6},"date night"),
+ T("Gaming","🏡 Everyday",["#00ffff","#ff00ff"],"fade",{hold:1,fade:1.5},"rgb setup"),
+ T("Vaporwave","🏡 Everyday",["#ff00aa","#00e6ff","#8c00ff"],"fade",{hold:1.5,fade:2.5},"retro synthwave"),
+ T("Tropical","🏡 Everyday",["#00e0c0","#ff6080","#ffd000"],"fade",{hold:2,fade:2},"beach"),
+ T("Forest","🏡 Everyday",["#0a5a1e","#3ca03c","#7a5a1e"],"fade",{hold:3,fade:4},"nature woods"),
+ T("Deep Sleep","🏡 Everyday",["#200040"],"breathe",{per:8},"night bedtime"),
+ T("Security Bright","🏡 Everyday",["#ffffff"],"solid",{},"porch"),
+];
+THEMES.forEach((t,i)=>t.id="t"+i+"_"+t.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"));
+// custom themes from storage
+for(const c of store.get("custom",[])){const t=T(c.name,"⭐ My Themes",c.colors,c.style,c.o||{});t.id=c.id;THEMES.push(t)}
+
+// ===== Player =====
+let current=null,raf=0,t0=0,state={},showTimer=null;
+const spd=()=>Math.pow(+$("#spd").value/50,1.3);
+let tAcc=0,lastNow=0;
+function play(th,keepShow){
+  if(!keepShow)stopShow();stopMusic();
+  current=th;state={};tAcc=0;lastNow=performance.now();
+  if(!connected)log("not connected yet — tap Connect");
+  if(!powered){send(CMD.on());powered=true}
+  $("#now").textContent="▶ "+th.name;
+  document.querySelectorAll(".card").forEach(b=>b.classList.toggle("on",b.dataset.id===th.id));
+  store.set("last",th.id);
+  cancelAnimationFrame(raf);
+  const loop=()=>{if(current!==th)return;tick();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
+}
+function tick(){ if(!current)return;const now=performance.now();tAcc+=(now-lastNow)/1000*spd();lastNow=now;const c=current.fn(tAcc,state);if(c)frame(...c)}
+setInterval(()=>{if(current&&document.hidden)tick()},50); // keep animating in background
+function stopAnim(){current=null;cancelAnimationFrame(raf);$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"))}
+
+// ===== Favorites + show =====
+let favs=new Set(store.get("favs",[]));
+const saveFavs=()=>store.set("favs",[...favs]);
+function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);saveFavs();render()}
+function startShow(){
+  const list=THEMES.filter(t=>favs.has(t.id));if(!list.length){alert("Add some favorites first (tap ☆).");return}
+  stopShow();let i=0;const shuffle=$("#showShuffle").checked;
+  const next=()=>{const th=shuffle?list[Math.floor(Math.random()*list.length)]:list[i++%list.length];play(th,true);$("#now").textContent="▶ Show: "+th.name};
+  next();showTimer=setInterval(next,+$("#showMin").value*60000);$("#showBtn").textContent="Stop show";log("show started ("+list.length+" themes)");
+}
+function stopShow(){if(showTimer){clearInterval(showTimer);showTimer=null;$("#showBtn").textContent="Start show"}}
+
+// ===== Rendering =====
+function card(th){
+  const b=document.createElement("button");b.className="card"+(current===th?" on":"");b.dataset.id=th.id;
+  b.innerHTML=`<div class="nm"></div><small>${th.fx?"animated effect":th.style}</small><div class="bar">${th.hexes.map(h=>`<i style="background:${h}"></i>`).join("")}</div>`;
+  b.querySelector(".nm").textContent=th.name;
+  const s=document.createElement("span");s.className="star"+(favs.has(th.id)?" fav":"");s.textContent=favs.has(th.id)?"★":"☆";
+  s.onclick=e=>{e.stopPropagation();toggleFav(th.id)};b.append(s);
+  b.onclick=()=>play(th);return b;
+}
+function render(){
+  const qv=$("#q").value.trim().toLowerCase();const tl=$("#themeList");tl.innerHTML="";
+  const cats=[...new Set(THEMES.map(t=>t.cat))];
+  for(const c of cats){const items=THEMES.filter(t=>t.cat===c&&(!qv||t.tags.includes(qv)));if(!items.length)continue;
+    const h=document.createElement("div");h.className="catt";h.textContent=c+"  ("+items.length+")";tl.append(h);
+    const g=document.createElement("div");g.className="grid";items.forEach(t=>g.append(card(t)));tl.append(g);}
+  const fl=$("#favList");fl.innerHTML="";const fv=THEMES.filter(t=>favs.has(t.id));fv.forEach(t=>fl.append(card(t)));$("#favEmpty").hidden=!!fv.length;
+  const sel=$("#schTheme"),prev=store.get("schTheme",sel.value);sel.innerHTML="";
+  [...fv,...THEMES.filter(t=>!favs.has(t.id))].forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=(favs.has(t.id)?"★ ":"")+t.name;sel.append(o)});
+  if(prev)sel.value=prev;
+}
+const TABS=[["themes","Themes"],["favs","★ Favorites & Show"],["color","Colors"],["schedule","Schedule"],["strip","Strip & Music"]];
+function showTab(k){document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("show",t.dataset.tab===k));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));store.set("tab",k)}
+for(const[k,l]of TABS){const b=document.createElement("button");b.dataset.k=k;b.textContent=l;b.onclick=()=>showTab(k);$("#nav").append(b)}
+
+// ===== Colors tab =====
+["#ff0000","#ff5a00","#ffb000","#ffee00","#40ff00","#00ff80","#00e5ff","#0060ff","#2000ff","#8a00ff","#ff00c8","#ff0060"].forEach(c=>{
+  const b=document.createElement("button");b.style.cssText=`width:36px;height:36px;border-radius:50%;padding:0;background:${c}`;b.onclick=()=>play(T(c,"",[c],"solid"));$("#presets").append(b)});
+[["Candle","#ff8a2a"],["Warm","#ffb46b"],["Soft","#ffd8a8"],["Neutral","#fff0e0"],["Cool","#e8f0ff"],["Daylight","#ffffff"]].forEach(([n,c])=>{
+  const b=document.createElement("button");b.textContent=n;b.style.borderColor=c;b.onclick=()=>play(T(n+" white","",[c],"solid"));$("#whites").append(b)});
+$("#pick").oninput=e=>play(T("Custom color","",[e.target.value],"solid"));
+let customCols=["#ff0080","#00e0ff","#ffd000"];
+function renderCustom(){const w=$("#customCols");w.innerHTML="";customCols.forEach((c,i)=>{const inp=document.createElement("input");inp.type="color";inp.value=c;inp.oninput=e=>customCols[i]=e.target.value;
+  const x=document.createElement("button");x.textContent="×";x.style.padding="4px 8px";x.onclick=()=>{if(customCols.length>1){customCols.splice(i,1);renderCustom()}};w.append(inp,x)})}
+renderCustom();
+$("#addCol").onclick=()=>{if(customCols.length<8){customCols.push("#ffffff");renderCustom()}};
+$("#playCustom").onclick=()=>play(T("My custom","⭐ My Themes",customCols,$("#customStyle").value,{rate:3}));
+$("#saveCustom").onclick=()=>{const name=prompt("Name this theme:","My theme "+(store.get("custom",[]).length+1));if(!name)return;
+  const c={id:"c"+Date.now(),name,colors:[...customCols],style:$("#customStyle").value,o:{rate:3}};const all=store.get("custom",[]);all.push(c);store.set("custom",all);
+  const t=T(c.name,"⭐ My Themes",c.colors,c.style,c.o);t.id=c.id;THEMES.push(t);favs.add(c.id);saveFavs();render();play(t)};
+
+// ===== Strip modes + music =====
+const MODES=[[0x87,"Jump: 3 colors"],[0x88,"Jump: 7 colors"],[0x89,"Fade: 3 colors"],[0x8a,"Fade: 7 colors"],[0x8b,"Breathe red"],[0x8c,"Breathe green"],[0x8d,"Breathe blue"],[0x8e,"Breathe yellow"],[0x8f,"Breathe cyan"],[0x90,"Breathe purple"],[0x91,"Breathe white"],[0x92,"Fade red↔green"],[0x93,"Fade red↔blue"],[0x94,"Fade green↔blue"],[0x95,"Flash: 7 colors"],[0x96,"Flash red"],[0x97,"Flash green"],[0x98,"Flash blue"],[0x99,"Flash yellow"],[0x9a,"Flash cyan"],[0x9b,"Flash purple"],[0x9c,"Flash white"]];
+for(const[code,name]of MODES){const b=document.createElement("button");b.className="card";b.innerHTML=`<div class="nm"></div><small>chip mode 0x${code.toString(16)}</small>`;b.querySelector(".nm").textContent=name;
+  b.onclick=()=>{stopShow();stopAnim();stopMusic();send(CMD.mode(code));send(CMD.speed(+$("#spd").value));$("#now").textContent="▶ Strip mode: "+name;log("strip mode "+name)};$("#modes").append(b)}
+let audio=null;
+function stopMusic(){if(audio){audio.stop();audio=null;$("#music").textContent="Start music sync"}}
+async function startMusic(){
+  stopShow();stopAnim();
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);
+  const buf=new Uint8Array(an.frequencyBinCount);let avg=0,hue=Math.random(),run=true,lvl=0;
+  const loop=()=>{if(!run)return;an.getByteFrequencyData(buf);
+    let bass=0;for(let i=1;i<12;i++)bass+=buf[i];bass/=11*255;let mid=0;for(let i=12;i<120;i++)mid+=buf[i];mid/=108*255;
+    const s=+$("#sens").value/50;avg=avg*.95+bass*.05;if(bass>avg*1.25+.04/s)hue+=.13;hue+=mid*.01*s;
+    lvl=Math.max(lvl*.85,Math.min(1,.06+bass*1.6*s));frame(...hsv(hue,1,lvl));setTimeout(loop,30)};loop();
+  audio={stop(){run=false;stream.getTracks().forEach(t=>t.stop());ac.close()}};$("#music").textContent="Stop music sync";$("#now").textContent="▶ Music sync";log("music sync on")}
+$("#music").onclick=()=>audio?stopMusic():startMusic().catch(e=>log("mic: "+e.message));
+
+// ===== Dock =====
+$("#connect").onclick=connect;
+$("#pwr").onclick=()=>{if(powered){stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;$("#now").textContent="Off"}else{send(CMD.on());powered=true;const l=THEMES.find(t=>t.id===store.get("last"));if(l)play(l)}};
+let bt;$("#bri").oninput=e=>{clearTimeout(bt);bt=setTimeout(()=>{send(CMD.bri(+e.target.value));store.set("bri",+e.target.value)},50)};
+$("#spd").onchange=e=>{store.set("spd",+e.target.value);if(!current)send(CMD.speed(+e.target.value))};
+$("#q").oninput=render;
+$("#showBtn").onclick=()=>showTimer?stopShow():startShow();
+$("#bri").value=store.get("bri",100);$("#spd").value=store.get("spd",50);
+
+// ===== Schedule =====
+const SCH=["schOn","schOff","schHoliday"];SCH.forEach(k=>{$("#"+k).checked=store.get(k,false);$("#"+k).onchange=e=>store.set(k,e.target.checked)});
+["schOnT","schOffT"].forEach(k=>{$("#"+k).value=store.get(k,$("#"+k).value);$("#"+k).onchange=e=>store.set(k,e.target.value)});
+$("#schTheme").onchange=e=>store.set("schTheme",e.target.value);
+function todaysTheme(){const d=new Date(),m=d.getMonth()+1,day=d.getDate(),f=n=>THEMES.find(t=>t.name===n);
+  if(m===12)return f(day<=26?"Christmas Classic":"New Year's Eve");if(m===1&&day===1)return f("New Year's Eve");
+  if(m===2&&day<=14)return f("Valentine's Day");if(m===3&&day===17)return f("St. Patrick's Day");if(m===5&&day===5)return f("Cinco de Mayo");
+  if(m===6)return f("Pride");if(m===7&&day<=4)return f("Fourth of July");if(m===10)return f("Halloween");if(m===11&&day<=2)return f("Día de los Muertos");
+  if(m===11&&day===11)return f("Veterans Day");if(m===11)return f("Thanksgiving");
+  if(d.getDay()===6&&m>=9&&m<=12)return f("Longhorns Gameday");return null}
+let lastFire="";
+setInterval(()=>{const d=new Date(),hm=d.toTimeString().slice(0,5),key=d.toDateString()+hm;if(key===lastFire)return;
+  if(store.get("schOn",false)&&hm===store.get("schOnT","18:00")){lastFire=key;const th=(store.get("schHoliday",false)&&todaysTheme())||THEMES.find(t=>t.id===store.get("schTheme"))||THEMES[0];send(CMD.on());powered=true;play(th);log("schedule: on → "+th.name)}
+  if(store.get("schOff",false)&&hm===store.get("schOffT","23:30")){lastFire=key;stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;log("schedule: off")}
+},5000);
+let sleepAt=0;$("#sleepBtn").onclick=()=>{sleepAt=Date.now()+ +$("#sleepMin").value*60000;log("sleep timer set")};
+setInterval(()=>{if(!sleepAt)return;const left=sleepAt-Date.now();$("#sleepLeft").textContent=left>0?Math.ceil(left/60000)+" min left":"";
+  if(left<=0){sleepAt=0;stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;log("sleep timer: off")}},2000);
+
+// ===== Startup =====
+if(!navigator.bluetooth)$("#nobt").hidden=false;
+let wl=null;async function wake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
+document.addEventListener("click",wake);document.addEventListener("visibilitychange",()=>{if(!document.hidden)wake()});
+render();showTab(store.get("tab","themes"));autoReconnect();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
