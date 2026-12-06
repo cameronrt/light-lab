@@ -201,7 +201,7 @@ let dev=null,chr=null,pending=null,connected=false,powered=true,want=false,last=
 const FRAME_MS=50,NR_GAP=160,WRITE_TIMEOUT=2500;
 let linkGen=0,busyGen=-1,ackMode=true,canRead=false,lastWriteAt=0,lastOkAt=0,fails=0,rtt=0;const cmdQ=new Map();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function setPow(v){powered=v;const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
+function setPow(v){powered=v;if(!v){swHex="";const sw=$("#swatch");if(sw){sw.style.background="#000";sw.style.boxShadow="none"}}const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
 const cmdKey=b=>b==="READ"?"probe":b[2]===4?"pwr":b[2]===1?"bri":b[2]===3?"mode":b[2]===2?"spd":b[2]===5?"rgb":b.join(",");
 function send(b){const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
   cmdQ.delete(k);cmdQ.set(k,b);pump()}
@@ -278,7 +278,7 @@ async function doAttach(d){attaching=true;try{
   const pr=c.properties||{};ackMode=!!pr.write;canRead=!ackMode&&!!pr.read;cmdQ.clear();pending=null;fails=0;
   await withTimeout(writeOne(powered?CMD.on():CMD.off(),c),WRITE_TIMEOUT,"first command"); // the strip answered = really connected
   linkGen++;chr=c;busyGen=-1;
-  lastOkAt=Date.now();connected=true;want=true;store.set("want",true);last="";briSent=-1;setStatus("Connected: "+(dev.name||"strip"),true);log("connected "+(dev.name||"")+(ackMode?" (acknowledged writes)":canRead?" (write + read receipts)":" (paced writes, "+NR_GAP+" ms)")+" props:"+Object.keys(pr).filter(k=>pr[k]).join(","));
+  lastOkAt=Date.now();connected=true;want=true;store.set("want",true);last="";briSent=-1;setStatus("Connected: "+(dev.name||"strip"),true);log("connected "+(dev.name||"")+(ackMode?" (acknowledged writes)":canRead?" (write + read receipts)":" (paced writes, "+NR_GAP+" ms)")+" props:"+["read","write","writeWithoutResponse","notify","indicate"].filter(k=>pr[k]).join(","));
   applyBri(true);showConn();setConnectedUI(true);
   if(powered&&current){last="";}else if(powered&&!current){const l=find(store.get("last"));if(l)play(l)}}
   catch(e){chr=null;connected=false;throw e}
