@@ -146,6 +146,11 @@
     <section><h2>Music sync (this device's microphone)</h2>
       <div class="row"><button id="music" class="primary">Start music sync</button><label>Sensitivity</label><input id="sens" type="range" min="1" max="100" value="60"></div>
     </section>
+    <section><h2>Your strip's name</h2>
+      <div class="row"><input id="nickIn" type="text" maxlength="20" style="font:inherit;font-size:16px;min-height:44px;flex:1;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:8px;padding:8px" aria-label="Strip name"><button id="nickSave" class="primary">Save</button></div>
+      <p class="note" id="nickNote">Shown everywhere in Light Lab. The strip's chip calls itself "ELK-BLEDOM", so Chrome's connect list still shows that name.</p>
+      <div class="row" id="hwRow" hidden><button id="hwRename">Rename the strip itself</button></div>
+    </section>
     <section id="calSec"><h2>🎨 Match my strip (about 1 minute, 9 taps)</h2>
       <p class="note">Makes the strip show the same colors as this screen: finds the strip's wiring order, its true white, and how strong each LED color is. Connect first, turn the room lights down, look at the strip and this screen side by side.</p>
       <div class="row"><button id="calStart" class="primary">Start</button><span class="note" id="calSum"></span></div>
@@ -201,6 +206,8 @@ let dev=null,chr=null,pending=null,connected=false,powered=true,want=false,last=
 const FRAME_MS=50,NR_GAP=160,WRITE_TIMEOUT=2500;
 let linkGen=0,busyGen=-1,ackMode=true,canRead=false,lastWriteAt=0,lastOkAt=0,fails=0,rtt=0;const cmdQ=new Map();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// The strip's own chip calls itself "ELK-BLEDOM" (fixed in its firmware); Light Lab shows Cam's name for it instead.
+const nick=()=>store.get("stripName","Halo")||"Halo";let hwName=null; // hwName: the chip's writable name characteristic, if it has one
 function setPow(v){powered=v;if(!v){swHex="";const sw=$("#swatch");if(sw){sw.style.background="#000";sw.style.boxShadow="none"}}const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
 const cmdKey=b=>b==="READ"?"probe":b[2]===4?"pwr":b[2]===1?"bri":b[2]===3?"mode":b[2]===2?"spd":b[2]===5?"rgb":b.join(",");
 function send(b){const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
@@ -270,25 +277,29 @@ let attachP=null;
 async function attach(d){while(attachP){try{await attachP}catch(_){}if(connected&&dev===d)return}
   attachP=withTimeout(doAttach(d),20000,"connect");try{return await attachP}catch(e){try{d.gatt.disconnect()}catch(_){}throw e}finally{attachP=null}}
 async function doAttach(d){attaching=true;try{
-  dev=d;dev.removeEventListener?.("gattserverdisconnected",onDisc);dev.addEventListener("gattserverdisconnected",onDisc);setStatus("Connecting to "+(dev.name||"strip")+"…");
+  dev=d;dev.removeEventListener?.("gattserverdisconnected",onDisc);dev.addEventListener("gattserverdisconnected",onDisc);setStatus("Connecting to "+nick()+"…");
   let server;chr=null;try{server=await withTimeout(dev.gatt.connect(),12000,"strip didn't answer (busy)")}catch(e){try{dev.gatt.disconnect()}catch(_){}throw e}let c=null;
   for(const s of SERVICES){try{c=await(await server.getPrimaryService(s.svc)).getCharacteristic(s.chr);break}catch(e){}}
   if(!c){try{dev.gatt.disconnect()}catch(_){}throw new Error("control channel not found")}
+  hwName=null;try{const n=await withTimeout((await server.getPrimaryService(0x1800)).getCharacteristic(0x2a00),3000,"name");
+    if(n.properties&&n.properties.write){hwName=n;log("strip chip allows renaming")}else log("strip chip name is read-only (fixed in its firmware)")}
+  catch(e){log("strip chip name check: "+(e.name||"")+" "+e.message)}
+  showNameBox();
   if(/^MELK|^MODELX/i.test(dev.name||"")){await withTimeout(c.writeValue(new Uint8Array([0x7e,7,0x83])),WRITE_TIMEOUT,"login");await sleep(1000);await withTimeout(c.writeValue(new Uint8Array([0x7e,4,4])),WRITE_TIMEOUT,"login")}
   const pr=c.properties||{};ackMode=!!pr.write;canRead=!ackMode&&!!pr.read;cmdQ.clear();pending=null;fails=0;
   await withTimeout(writeOne(powered?CMD.on():CMD.off(),c),WRITE_TIMEOUT,"first command"); // the strip answered = really connected
   linkGen++;chr=c;busyGen=-1;
-  lastOkAt=Date.now();connected=true;want=true;store.set("want",true);last="";briSent=-1;setStatus("Connected: "+(dev.name||"strip"),true);log("connected "+(dev.name||"")+(ackMode?" (acknowledged writes)":canRead?" (write + read receipts)":" (paced writes, "+NR_GAP+" ms)")+" props:"+["read","write","writeWithoutResponse","notify","indicate"].filter(k=>pr[k]).join(","));
+  lastOkAt=Date.now();connected=true;want=true;store.set("want",true);last="";briSent=-1;setStatus("Connected: "+nick(),true);log("connected "+(dev.name||"")+(ackMode?" (acknowledged writes)":canRead?" (write + read receipts)":" (paced writes, "+NR_GAP+" ms)")+" props:"+["read","write","writeWithoutResponse","notify","indicate"].filter(k=>pr[k]).join(","));
   applyBri(true);showConn();setConnectedUI(true);
   if(powered&&current){last="";}else if(powered&&!current){const l=find(store.get("last"));if(l)play(l)}}
   catch(e){chr=null;connected=false;throw e}
   finally{attaching=false}}
 async function connect(all){if(!navigator.bluetooth){$("#nobt").hidden=false;return}
-  if(connected){checkLink("tap");log("already connected to "+(dev&&dev.name||"strip"));return}
+  if(connected){checkLink("tap");log("already connected to "+nick());return}
   // same strip as before: reconnect without the chooser (4 s cap so the tap still counts for the chooser if it fails)
   if(dev&&!reconnecting&&!all){want=true;try{await withTimeout(attach(dev),4000,"quick reconnect");if(connected)return}catch(e){log("quick reconnect failed: "+e.message)}}
   try{setStatus(all?"Pick your strip from everything nearby…":"Pick your strip (ELK-BLEDOM)…");
-    const d=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:SERVICES.map(s=>s.svc)}:{filters:FILTERS,optionalServices:SERVICES.map(s=>s.svc)});
+    const d=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:SERVICES.map(s=>s.svc).concat([0x1800])}:{filters:FILTERS,optionalServices:SERVICES.map(s=>s.svc).concat([0x1800])});
     want=true;await attach(d)}catch(e){setStatus("Not connected");log("connect: "+(e.name||"")+" "+e.message);showHelp(explain(e))}}
 let reconnecting=false;
 async function onDisc(){linkGen++;connected=false;chr=null;showConn();setConnectedUI(false);if(!want){setStatus("Disconnected");return}
@@ -522,7 +533,11 @@ function calGamma(){const ref="#8A4A1E",lin=LL.hexLin(ref),mk=g=>LL.normProfile(
 function calDone(){if(cal.timer)clearInterval(cal.timer);const p=LL.normProfile(Object.assign({},cal.p,{src:"calibrated",at:new Date().toISOString().slice(0,10)}));
   calShow("Done","Saved. The strip now shows this orange through your new profile. Tap Save to keep it, or Undo.","#FF8000",[["Save",()=>{saveProf(p);log("profile saved: "+p.order+" "+p.gain.map(g=>Math.round(g*100)).join("/"));calStop();$("#calSum").textContent=calSummary()},"primary"],["Undo",()=>{calStop();$("#calSum").textContent=calSummary()}]]);
   last="";out(LL.hexLin("#FF8000"),p);log("calibration: "+cal.taps+" taps, "+Math.round((Date.now()-cal.t0)/1000)+" s")}
-$("#calStart").onclick=calStart;$("#calSum").textContent=calSummary();
+$("#calStart").onclick=calStart;
+function showNameBox(){$("#nickIn").value=nick();$("#hwRow").hidden=!hwName}
+$("#nickSave").onclick=()=>{const v=$("#nickIn").value.trim().slice(0,20)||"Halo";store.set("stripName",v);$("#nickIn").value=v;if(connected)setStatus("Connected: "+v,true);log("strip name: "+v)};
+$("#hwRename").onclick=async()=>{if(!hwName)return;const v=nick();try{await withTimeout(hwName.writeValue(new TextEncoder().encode(v)),WRITE_TIMEOUT,"rename");$("#nickNote").textContent="Sent \""+v+"\" to the strip's chip. Turn the strip off and on at the plug; if Chrome's connect list then shows "+v+", it worked.";log("chip rename sent: "+v)}catch(e){$("#nickNote").textContent="The strip refused the new name ("+e.message+"). Light Lab still shows "+v+".";log("chip rename failed: "+e.message)}};
+showNameBox();$("#calSum").textContent=calSummary();
 
 // ===== dock =====
 $("#connect").onclick=()=>connect(false);$("#retry").onclick=()=>connect(false);$("#scanAll").onclick=()=>connect(true);$("#helpClose").onclick=()=>$("#help").hidden=true;
