@@ -9,50 +9,69 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root{--bg:#0b0d12;--card:#151924;--line:#252b3a;--txt:#eef1f7;--dim:#8b93a7;--acc:#7c5cff}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
-  header{position:sticky;top:0;z-index:5;padding:12px 14px;background:rgba(11,13,18,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  :root{--bg:#0b0d12;--card:#151924;--card2:#1c2130;--line:#262c3c;--txt:#eef1f7;--dim:#8b93a7;--acc:#7c5cff;--ok:#36d39a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+  body{margin:0;font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);overflow-x:clip}
+  header{position:sticky;top:0;z-index:5;padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top));background:rgba(11,13,18,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
   .hrow{display:flex;gap:12px;align-items:center}
-  #swatch{width:40px;height:40px;border-radius:50%;background:#000;flex:none}
+  #swatch{width:44px;height:44px;border-radius:50%;background:#000;flex:none;transition:box-shadow .1s}
   h1{font-size:17px;margin:0}
-  #status{font-size:12px;color:var(--dim)}
-  #now{font-size:12px;color:var(--txt);opacity:.8}
-  nav{display:flex;gap:6px;overflow-x:auto;margin-top:10px;scrollbar-width:none}
-  nav button{flex:none;padding:7px 12px;border-radius:999px;font-size:13px}
-  nav button.on{background:var(--acc);border-color:var(--acc)}
-  main{padding:14px 14px 110px;max-width:780px;margin:auto}
+  #status{font-size:12px;color:var(--dim)} #status.ok{color:var(--ok)}
+  #now{font-size:12.5px;color:var(--txt);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mood{display:flex;gap:4px;margin-top:8px;background:#151924;border:1px solid var(--line);border-radius:999px;padding:3px}
+  .mood button{flex:1;border:none;background:none;border-radius:999px;padding:7px 4px;font-size:13px;min-height:44px}
+  .mood button.on{background:var(--acc);font-weight:600}
+  nav{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:1 0 auto;padding:7px 10px;border-radius:999px;font-size:13px;min-height:44px}
+  nav button.on{background:#2a2350;border-color:var(--acc)}
+  main{padding:12px 14px 120px;max-width:820px;margin:auto}
   section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
   h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 10px}
-  button{font:inherit;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+  button{font:inherit;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;min-height:44px}
   button:active{transform:scale(.97)}
   button.primary{background:var(--acc);border-color:var(--acc);font-weight:600}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-  .card{position:relative;text-align:left;padding:10px 10px 10px;min-height:74px;border-radius:12px}
+  .card{position:relative;text-align:left;padding:10px;min-height:82px;border-radius:12px;background:var(--card2)}
   .card.on{outline:2px solid var(--acc);background:#262046}
-  .card .nm{font-weight:600;font-size:14px;padding-right:22px}
-  .card small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+  .card .nm{font-weight:600;font-size:14px;padding-right:30px;line-height:1.2}
+  .card small{display:block;color:var(--dim);font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bar{display:flex;height:8px;border-radius:5px;overflow:hidden;margin-top:8px}
   .bar i{flex:1}
-  .star{position:absolute;top:6px;right:6px;font-size:18px;line-height:1;color:#555;background:none;border:none;padding:2px}
+  .star{position:absolute;top:0;right:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;color:#596078;background:none;border:none;padding:0;min-height:0;cursor:pointer}
   .star.fav{color:#ffd24a}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   label{font-size:13px;color:var(--dim)}
-  input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)}
-  input[type=color]{width:52px;height:40px;border:none;background:none;padding:0}
-  input[type=time],input[type=number],input[type=search],select{font:inherit;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:8px;padding:8px}
+  input[type=range]{flex:1;min-width:110px;height:44px;accent-color:var(--acc)}
+  input[type=checkbox]{width:26px;height:26px;flex:none;vertical-align:middle;accent-color:var(--acc)}
+  label{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+  #connect.done{background:#1c2a24;border-color:#2c5a46;color:var(--ok);font-weight:600}
+  .pwr{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:10px 14px;border-radius:999px;min-width:118px;justify-content:center}
+  .pwr .dot{width:12px;height:12px;border-radius:50%;background:#555b6c}
+  .pwr.on{background:#173126;border-color:#2c7a56;color:#7dffc4}.pwr.on .dot{background:#36d39a;box-shadow:0 0 10px #36d39a}
+  .pwr.off{background:#2a1c1f;border-color:#6a3640;color:#ffb3bf}
+  #dimmer{position:fixed;inset:0;background:#000;z-index:50;display:none;align-items:flex-end;justify-content:center;padding:0 0 40px;color:#3a3f4c;font-size:13px}
+  #dimmer.on{display:flex}
+  input[type=color]{width:48px;height:40px;border:none;background:none;padding:0}
+  input[type=time],input[type=search],select{font:inherit;font-size:16px;min-height:44px;color:var(--txt);background:#202638;border:1px solid var(--line);border-radius:8px;padding:8px}
   input[type=search]{width:100%}
-  .catt{font-size:13px;color:var(--dim);margin:14px 0 6px;font-weight:600}
-  #log{font:11px ui-monospace,Menlo,monospace;color:var(--dim);max-height:120px;overflow:auto;white-space:pre-wrap}
+  .catt{font-size:13px;color:var(--txt);margin:16px 0 8px;font-weight:600;display:flex;justify-content:space-between}
+  .catt span{color:var(--dim);font-weight:400}
+  .chips{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;scrollbar-width:none}
+  .chips button{flex:none;font-size:12.5px;padding:6px 12px;min-height:40px;border-radius:999px}
+  .chips button.on{background:var(--acc);border-color:var(--acc)}
+  #log{font:11px ui-monospace,Menlo,monospace;color:var(--dim);max-height:140px;overflow:auto;white-space:pre-wrap}
   .warn{color:#ffb86b;font-size:13px}
   .tab{display:none}.tab.show{display:block}
-  .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,18,.96);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:6}
-  .dock input{flex:1}
+  .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,18,.97);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:6}
   .note{font-size:12px;color:var(--dim)}
+  .info{font-size:12.5px;color:var(--dim);margin-top:6px}
+  #detail{display:none}
   #hint{font-size:12px;color:#ffb86b;margin-top:2px}
   .helpbox{border-color:#ffb86b}
   .helpbox ol{margin:0 0 12px;padding-left:20px}
   .helpbox li{margin-bottom:6px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -62,10 +81,11 @@
     <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="hint">Close Lotus Lantern first: the strip talks to one app at a time.</div><div id="now"></div></div>
     <button id="connect" class="primary">Connect</button>
   </div>
+  <div class="mood" id="mood"></div>
   <nav id="nav"></nav>
 </header>
 <main>
-  <p id="nobt" class="warn" hidden>This browser can't use Bluetooth. Open this page in Chrome on Android or a Mac.</p>
+  <p id="nobt" class="warn" hidden>This browser can't use Bluetooth. Open Light Lab in Chrome on Android, or Chrome on a Mac.</p>
 
   <section id="help" class="helpbox" hidden>
     <h2>Can't find your strip?</h2>
@@ -78,436 +98,480 @@
     <p class="note" id="helpWhy"></p>
   </section>
 
+  <div class="tab" data-tab="home">
+    <section id="detail"><h2>Now playing</h2><div id="detailBody"></div></section>
+    <section><h2 id="monthTitle">This month</h2><div class="grid" id="monthList"></div></section>
+    <section><h2>★ Your favorites</h2><p class="note" id="favEmpty">Tap ☆ on any theme to save it here.</p><div class="grid" id="favList"></div></section>
+    <section><h2>My Show: rotate through favorites</h2>
+      <div class="row"><label>Every</label><select id="showMin"><option value="0.5">30 sec</option><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="60">1 hour</option></select>
+      <label><input type="checkbox" id="showShuffle"> Shuffle</label><button id="showBtn" class="primary">Start show</button></div>
+    </section>
+  </div>
+
   <div class="tab" data-tab="themes">
-    <input id="q" type="search" placeholder="Search themes: christmas, longhorns, ocean…">
+    <input id="q" type="search" placeholder="Search 270+ themes: stranger things, christmas, longhorns, aurora…">
+    <div class="chips" id="catChips"></div>
     <div id="themeList"></div>
   </div>
 
-  <div class="tab" data-tab="favs">
-    <section><h2>Your favorites</h2><p class="note" id="favEmpty">Tap the ☆ on any theme to add it here.</p><div class="grid" id="favList"></div></section>
-    <section><h2>My Show: rotate through favorites</h2>
-      <div class="row"><label>Switch every</label><select id="showMin"><option value="0.5">30 sec</option><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="60">1 hour</option></select>
-      <label><input type="checkbox" id="showShuffle"> Shuffle</label>
-      <button id="showBtn" class="primary">Start show</button></div>
-    </section>
-  </div>
-
-  <div class="tab" data-tab="color">
-    <section><h2>Solid color</h2>
-      <div class="row"><input id="pick" type="color" value="#7c5cff"><div class="row" id="presets"></div></div>
-    </section>
-    <section><h2>White tones</h2><div class="row" id="whites"></div></section>
-    <section><h2>Build your own theme</h2>
-      <div class="row" id="customCols"></div>
+  <div class="tab" data-tab="lab">
+    <section><h2>Motion Lab: any colors × any motion</h2>
+      <div class="row" id="labCols"></div>
+      <div class="row" style="margin-top:10px"><button id="labAdd">+ color</button>
+        <select id="labMotion"></select><button id="labPlay" class="primary">Play</button><button id="labSave">Save as theme</button></div>
       <div class="row" style="margin-top:10px">
-        <select id="customStyle"><option value="fade">Fade</option><option value="jump">Jump</option><option value="breathe">Breathe</option><option value="strobe">Strobe</option><option value="twinkle">Twinkle</option></select>
-        <button id="addCol">+ color</button><button id="playCustom">Play</button><button id="saveCustom" class="primary">Save to favorites</button>
-      </div>
+        <label><input type="checkbox" id="ovTw"> Twinkle</label><label><input type="checkbox" id="ovSnow"> Snowflakes</label>
+        <label><input type="checkbox" id="ovLight"> Lightning</label><label><input type="checkbox" id="ovSpr"> Shimmer</label></div>
+      <p class="note">Motions come from the permanent-lighting systems' own vocabulary (chase, march, comet, twinkle, river, takeover…) and real light sources (candles, lightning, beacons, neon), rebuilt for a strip that shows one color at a time.</p>
     </section>
+    <section><h2>Solid color</h2><div class="row"><input id="pick" type="color" value="#7c5cff"><div class="row" id="presets"></div></div></section>
+    <section><h2>White tones</h2><div class="row" id="whites"></div></section>
   </div>
 
   <div class="tab" data-tab="schedule">
     <section><h2>Daily schedule</h2>
-      <div class="row"><label><input type="checkbox" id="schOn"> Turn on at</label><input type="time" id="schOnT" value="18:00">
-        <label>with</label><select id="schTheme"></select></div>
+      <div class="row"><label><input type="checkbox" id="schOn"> Turn on at</label><input type="time" id="schOnT" value="18:00"><label><input type="checkbox" id="schSun"> at sunset</label><label>with</label><select id="schTheme"></select></div>
       <div class="row" style="margin-top:10px"><label><input type="checkbox" id="schOff"> Turn off at</label><input type="time" id="schOffT" value="23:30"></div>
-      <div class="row" style="margin-top:10px"><label><input type="checkbox" id="schHoliday"> Auto-pick today's holiday / gameday theme when it turns on</label></div>
-      <p class="note">The schedule runs while Light Lab is open (it keeps the screen awake). The strip remembers its last color when it loses power.</p>
+      <div class="row" style="margin-top:10px"><label><input type="checkbox" id="schHoliday"> Autopilot: pick this month's holiday theme (favorites first)</label></div>
+      <p class="note" id="sunNote">Runs while Light Lab is open (it keeps the screen awake while something is playing). Mood "Auto" follows the sun: Evening starts 20 min before sunset, Night at 10 PM, Day at sunrise.</p>
+      <div class="row"><button id="useLoc">Use my exact location for sunset</button></div>
     </section>
     <section><h2>Sleep timer</h2>
-      <div class="row"><select id="sleepMin"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select><button id="sleepBtn">Start sleep timer</button><span id="sleepLeft" class="note"></span></div>
+      <div class="row"><select id="sleepMin"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option></select><button id="sleepBtn">Fade out & turn off</button><span id="sleepLeft" class="note"></span></div>
     </section>
   </div>
 
   <div class="tab" data-tab="strip">
-    <section><h2>Built-in strip modes</h2><p class="note">These run on the strip's own chip, so they keep going after you close the app.</p><div class="grid" id="modes"></div></section>
+    <section><h2>Built-in strip modes</h2><p class="note">Run on the strip's own chip, so they keep going after you close the app. Each runs at a tuned, calm tempo.</p><div class="grid" id="modes"></div></section>
     <section><h2>Music sync (this device's microphone)</h2>
       <div class="row"><button id="music" class="primary">Start music sync</button><label>Sensitivity</label><input id="sens" type="range" min="1" max="100" value="60"></div>
+    </section>
+    <section id="calSec"><h2>🎨 Match my strip (about 1 minute, 9 taps)</h2>
+      <p class="note">Makes the strip show the same colors as this screen: finds the strip's wiring order, its true white, and how strong each LED color is. Connect first, turn the room lights down, look at the strip and this screen side by side.</p>
+      <div class="row"><button id="calStart" class="primary">Start</button><span class="note" id="calSum"></span></div>
+      <div id="calBox" hidden style="margin-top:10px">
+        <div id="calStep" style="font-weight:600"></div><div id="calQ" class="info" style="font-size:14px"></div>
+        <div id="calRef" style="height:64px;border-radius:12px;margin:10px 0;display:none"></div>
+        <div id="calAB" style="font-size:28px;font-weight:700;text-align:center;display:none"></div>
+        <div class="row" id="calBtns"></div>
+      </div>
+    </section>
+    <section><h2>Color calibration (fine-tune)</h2>
+      <p class="note">Cheap strips run green-heavy. Defaults are FastLED's "typical 5050 strip" correction (100/69/94). Tap "Show white", then nudge until it looks like clean white.</p>
+      <div class="row"><label style="width:46px">Red</label><input id="wbR" type="range" min="40" max="100" value="100"></div>
+      <div class="row"><label style="width:46px">Green</label><input id="wbG" type="range" min="40" max="100" value="70"></div>
+      <div class="row"><label style="width:46px">Blue</label><input id="wbB" type="range" min="40" max="100" value="94"></div>
+      <div class="row" style="margin-top:8px"><button id="wbTest">Show white</button><button id="wbReset">Reset</button>
+        <label><input type="checkbox" id="fastStrobe"> Allow fast strobe (over 3 flashes/sec)</label></div>
+      <div class="row"><label><input type="checkbox" id="chipHide"> When the screen turns off, hand rainbow and single-color breathe themes to the strip's own chip (smooth while the phone sleeps)</label></div>
     </section>
     <section><h2>Log</h2><div id="log"></div></section>
   </div>
 </main>
 
+<div id="dimmer" role="button" aria-label="Tap to wake the screen"><span id="dimTxt">Screen dimmed to save battery. Lights keep running. Tap anywhere.</span></div>
 <div class="dock">
-  <button id="pwr">⏻</button>
-  <span style="font-size:18px">☀︎</span><input id="bri" type="range" min="1" max="100" value="100" title="Brightness">
-  <span style="font-size:16px">⏩</span><input id="spd" type="range" min="1" max="100" value="50" title="Speed">
+  <button id="pwr" class="pwr on" aria-pressed="true" aria-label="Lights on or off"><span class="dot"></span><span id="pwrTxt">Lights ON</span></button>
+  <span title="Brightness" style="font-size:18px">☀︎</span><input id="bri" type="range" min="1" max="100" value="100" aria-label="Brightness">
+  <button id="dimBtn" title="Dim the phone screen (lights keep running)" aria-label="Dim screen" style="min-width:44px;min-height:44px;font-size:13px">Dim</button>
 </div>
 
+<script src="engine.js"></script>
+<script src="themes.js"></script>
 <script>
+{
 "use strict";
-// ===== Bluetooth protocol: Lotus Lantern / ELK-BLEDOM controllers (service FFF0, write char FFF3) =====
+// ===== Bluetooth (Lotus Lantern / ELK-BLEDOM: service FFF0, write FFF3) =====
 const SERVICES=[{svc:0xfff0,chr:0xfff3},{svc:0xffe0,chr:0xffe1}];
-const CMD={
-  on:()=>[0x7e,0x00,0x04,0xf0,0x00,0x01,0xff,0x00,0xef],
-  off:()=>[0x7e,0x00,0x04,0x00,0x00,0x00,0xff,0x00,0xef],
-  rgb:(r,g,b)=>[0x7e,0x00,0x05,0x03,r,g,b,0x00,0xef],
-  bri:v=>[0x7e,0x00,0x01,v,0x00,0x00,0x00,0x00,0xef],
-  mode:m=>[0x7e,0x00,0x03,m,0x03,0x00,0x00,0x00,0xef],
-  speed:v=>[0x7e,0x00,0x02,v,0x00,0x00,0x00,0x00,0xef],
-};
+const CMD={on:()=>[0x7e,0,4,0xf0,0,1,0xff,0,0xef],off:()=>[0x7e,0,4,0,0,0,0xff,0,0xef],rgb:(r,g,b)=>[0x7e,0,5,3,r,g,b,0,0xef],
+  bri:v=>[0x7e,0,1,v,0,0,0,0,0xef],mode:m=>[0x7e,0,3,m,3,0,0,0,0xef],speed:v=>[0x7e,0,2,v,0,0,0,0,0xef]};
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem("ll_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ll_"+k,JSON.stringify(v))}catch(e){}}};
-const log=m=>{const l=$("#log");l.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+l.textContent).slice(0,5000)};
-const status=t=>$("#status").textContent=t;
-let dev=null,chr=null,busy=false,pending=null,connected=false,powered=true,wantConnected=false;
-const q=[];
-async function pump(){
-  if(busy||!chr)return;busy=true;
-  try{while(q.length||pending){
-    const b=q.length?q.shift():(()=>{const p=pending;pending=null;return p})();
-    const d=new Uint8Array(b);
-    if(chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(d); else await chr.writeValue(d);
-    await new Promise(r=>setTimeout(r,14));
-  }}catch(e){log("write error: "+e.message)}
-  busy=false;
+const log=m=>{const l=$("#log");l.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+l.textContent).slice(0,6000)};
+const setStatus=(t,ok)=>{$("#status").textContent=t;$("#status").classList.toggle("ok",!!ok)};
+let dev=null,chr=null,pending=null,connected=false,powered=true,want=false,last="",attaching=false;
+// ===== Bluetooth link (rewritten 2026-12-06 after Cam: "everything's on a huge delay", "says connected but it isn't") =====
+// ROOT CAUSE (MEASURED in code + RESEARCHED): the old pump sent a frame every 15 ms with writeValueWithoutResponse.
+// On Android that promise resolves when the bytes enter the phone's outgoing queue, not when the strip receives them
+// (Nordic DevZone: onCharacteristicWrite for WRITE_TYPE_NO_RESPONSE fires on queueing), so ~66 frames/s piled up for
+// seconds and every tap (a theme, Off) waited behind them. The strip keeps up with roughly 15-25 commands a second.
+// NOW: one write in flight at a time, acknowledged by the strip when it supports it (ELK-BLEDOM FFF3 does: gatttool
+// --char-write-req is the common recipe); animation frames are "latest wins" at <= 20/s; commands (on/off,
+// brightness, strip modes) jump the line and wipe stale frames. Worst case from tap to strip = one write (~50-120 ms).
+const FRAME_MS=50,NR_GAP=160,WRITE_TIMEOUT=2500;
+let linkGen=0,busyGen=-1,ackMode=true,canRead=false,lastWriteAt=0,lastOkAt=0,fails=0,rtt=0;const cmdQ=new Map();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function setPow(v){powered=v;const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
+const cmdKey=b=>b==="READ"?"probe":b[2]===4?"pwr":b[2]===1?"bri":b[2]===3?"mode":b[2]===2?"spd":b[2]===5?"rgb":b.join(",");
+function send(b){const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
+  cmdQ.delete(k);cmdQ.set(k,b);pump()}
+async function writeOne(b,c){c=c||chr;const d=new Uint8Array(b);
+  if(ackMode&&c.writeValueWithResponse){try{return await c.writeValueWithResponse(d)}catch(e){if(/not ?support|NotSupported/i.test(e.name+" "+e.message)){ackMode=false;log("strip has no acknowledged writes; pacing at "+NR_GAP+" ms")}else throw e}}
+  if(c.writeValueWithoutResponse)await c.writeValueWithoutResponse(d);else await c.writeValue(d);
+  if(canRead&&c.readValue)await c.readValue()} // receipt: comes back only after the write before it went out
+async function pump(){if(!chr||busyGen===linkGen)return;const my=linkGen;busyGen=my;
+  try{while(chr&&my===linkGen){let b=null,key=null;
+      if(cmdQ.size){const [k,v]=cmdQ.entries().next().value;cmdQ.delete(k);b=v;key=k}
+      else if(pending){const wait=((ackMode||canRead)?FRAME_MS:0)-(performance.now()-lastWriteAt);if(wait>1){await sleep(Math.min(wait,FRAME_MS));continue}b=pending;pending=null}
+      else break;
+      const t=performance.now();
+      try{await withTimeout(b==="READ"?chr.readValue():writeOne(b),WRITE_TIMEOUT,"write");if(my!==linkGen)break;lastOkAt=Date.now();fails=0;rtt=performance.now()-t}
+      catch(e){if(my!==linkGen)break;fails++;log("write failed ("+fails+"): "+e.message);
+        if(key){if(!cmdQ.has(key))cmdQ.set(key,b)}else if(!pending)pending=b;last="";
+        if(fails>=2){linkDead("writes not reaching the strip");break}await sleep(150)}
+      const synced=ackMode||canRead;lastWriteAt=synced?t:performance.now();if(!synced)await sleep(NR_GAP)}}
+  finally{if(busyGen===my)busyGen=-1}}
+function linkDead(why){if(!connected&&!chr)return;log("link lost: "+why);linkGen++;connected=false;chr=null;showConn();
+  try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch(e){}if(want)reconnect()}
+function showConn(){const cb=$("#connect");if(connected){cb.textContent="✓ Connected";cb.classList.remove("primary");cb.classList.add("done")}else{cb.textContent=reconnecting?"Reconnecting…":"Connect";cb.classList.add("primary");cb.classList.remove("done")}}
+// Truth check: when the app comes back on screen (or every few seconds while open) make sure the link is real.
+// Android freezes a page in the background, so the "disconnected" event can be missed entirely; the old app then
+// kept saying Connected. A silent probe write (the current power state) proves the strip is still listening.
+async function checkLink(why){if(!want||!dev||attaching)return;
+  if(!dev.gatt.connected||!chr){if(connected){connected=false;chr=null;showConn()}if(!reconnecting)log("check ("+why+"): not connected, reconnecting");if(kick)kick();reconnect();return}
+  if(busyGen===linkGen||cmdQ.size||pending)return; // traffic is already flowing: a dead link shows up as failed writes within ~5 s
+  cmdQ.set("probe",canRead?"READ":(powered?CMD.on():CMD.off()));pump()} // two failed tries in a row = link dead -> reconnect (inside pump)
+setInterval(()=>{if(document.hidden||!want)return;if(connected&&dev&&!dev.gatt.connected)return linkDead("radio dropped");
+  if(connected&&Date.now()-lastOkAt>3000)checkLink("idle");if(!connected&&!reconnecting&&!attaching&&dev)reconnect()},2500);
+window.addEventListener("pageshow",()=>checkLink("reopened"));window.addEventListener("focus",()=>checkLink("focus"));
+let swHex="",lowOff=false;
+// ===== strip color profile ("Match my strip") =====
+// Every frame goes through ONE transform (LL.toPWM): channel order + per-channel gain + gamma. The header swatch is
+// decoded from the very bytes sent (LL.fromPWM) x the hardware brightness, so the screen shows what the strip gets.
+// Stored in localStorage "ll_profile"; older installs' white-balance sliders (ll_wbR/G/B) migrate into it once.
+let prof=(()=>{const p=store.get("profile",null);if(p)return LL.normProfile(p);
+  const g=["wbR","wbG","wbB"].map((k,i)=>store.get(k,null)),d=LL.DEFAULT_PROFILE;
+  if(g.some(v=>v!=null))return LL.normProfile({gain:g.map((v,i)=>v==null?d.gain[i]:v/100),src:"sliders"});return LL.normProfile(d)})();
+const saveProf=p=>{prof=LL.normProfile(p);store.set("profile",prof);["wbR","wbG","wbB"].forEach((k,i)=>{$("#"+k).value=Math.round(prof.gain[i]*100)});last="";swHex=""};
+let briHW=100;
+function sendRaw(bytes){pending=CMD.rgb(bytes[0],bytes[1],bytes[2]);pump()}
+function out(lin,profOverride){ // linear RGB 0..1 -> strip profile -> PWM (brightness/mood/sleep dimming happen in hardware, see applyBri)
+  const P=profOverride||prof;let v=LL.toPWM(lin,P);
+  // near-black guard (hysteresis): 1-2/255 PWM is a glitchy, hue-shifted glow on these strips; treat it as off
+  const mx=Math.max(...v);if(mx<(lowOff?5:3)&&mx>0){v=[0,0,0];lowOff=true}else if(mx>=5)lowOff=false;
+  const key=v.join(",")+(profOverride?"*":"");if(key===last)return;last=key;
+  const hex=LL.toSRGBHex(LL.fromPWM(v,P).map(c=>c*briHW/100));if(hex!==swHex){swHex=hex;const sw=$("#swatch");sw.style.background=hex;sw.style.boxShadow=`0 0 28px ${hex}`}
+  if(window.__outLog)window.__outLog.push({lin:lin.slice(),bytes:v.slice(),hex,prof:JSON.stringify(P)});
+  pending=CMD.rgb(v[0],v[1],v[2]);pump();
 }
-const send=b=>{q.push(b);pump()};
-const cl=v=>Math.max(0,Math.min(255,Math.round(v||0)));
-function frame(r,g,b){r=cl(r);g=cl(g);b=cl(b);
-  const c=`rgb(${r},${g},${b})`;$("#swatch").style.background=c;$("#swatch").style.boxShadow=`0 0 28px ${c}`;
-  pending=CMD.rgb(r,g,b);pump();}
-
-const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
-// Turn browser Bluetooth errors into plain English for the help panel
-function explain(e){
-  const m=(e&&e.message)||String(e),n=e&&e.name;
+const withTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" timed out")),ms))]);
+// plain-English Bluetooth errors for the help panel (ported from the live fix c715e7b, 2026-12-06 10:39 CT)
+function explain(e){const m=(e&&e.message)||String(e),n=e&&e.name;
   if(n==="NotFoundError")return "No strip showed up in the scan. Almost always this means Lotus Lantern (or another app or phone) is still connected to it.";
-  if(/busy|didn't answer|no longer in range|out of range/i.test(m))return "The strip didn't answer. Another app is probably still connected to it, or it's out of range.";
+  if(/busy|didn't answer|timed out|no longer in range|out of range/i.test(m))return "The strip didn't answer. Another app is probably still connected to it, or it's out of range.";
   if(n==="NetworkError")return "Couldn't open a connection. Another app is probably still connected to the strip.";
   if(/control channel/i.test(m))return "That device isn't a Lotus Lantern / ELK-BLEDOM strip. Pick a different one.";
   if(n==="SecurityError"||n==="NotAllowedError")return "Chrome isn't allowed to use Bluetooth. Check Settings → Apps → Chrome → Permissions → Nearby devices.";
-  return m;
-}
+  return m}
 function showHelp(why){$("#help").hidden=false;$("#helpWhy").textContent=why||"";$("#help").scrollIntoView({behavior:"smooth",block:"start"})}
-function setConnectedUI(on){$("#hint").hidden=on;if(on)$("#help").hidden=true;store.set("everConnected",store.get("everConnected",false)||on)}
-
-let listening=null;
-async function attach(d){
-  dev=d;
-  if(listening!==d){d.addEventListener("gattserverdisconnected",onDisc);listening=d} // one listener per strip (retries used to stack them)
-  status("Connecting to "+(dev.name||"strip")+"…");
-  let server;
-  try{server=await withTimeout(dev.gatt.connect(),15000,"strip didn't answer (busy)")}
-  catch(e){try{dev.gatt.disconnect()}catch(_){}throw e}
-  chr=null;
-  for(const s of SERVICES){try{chr=await (await server.getPrimaryService(s.svc)).getCharacteristic(s.chr);break}catch(e){}}
-  if(!chr){try{dev.gatt.disconnect()}catch(_){}throw new Error("control channel not found")}
-  if(/^MELK|^MODELX/i.test(dev.name||"")){await chr.writeValue(new Uint8Array([0x7e,0x07,0x83]));await new Promise(r=>setTimeout(r,1000));await chr.writeValue(new Uint8Array([0x7e,0x04,0x04]));}
-  connected=true;wantConnected=true;status("Connected: "+(dev.name||"strip"));log("connected "+(dev.name||"")+" "+dev.id);
-  send(CMD.on());powered=true;send(CMD.bri(+$("#bri").value));
-  $("#connect").textContent="Connected";setConnectedUI(true);
-}
-// Names Lotus Lantern-family controllers advertise. FFF0 catches renamed ones.
+function setConnectedUI(on){$("#hint").hidden=on;if(on)$("#help").hidden=true}
 const FILTERS=[{namePrefix:"ELK"},{namePrefix:"BLEDOM"},{namePrefix:"MELK"},{namePrefix:"LEDBLE"},{namePrefix:"LED"},{namePrefix:"XSL"},{namePrefix:"MODELX"},{services:[0xfff0]}];
-async function connect(all){
-  if(!navigator.bluetooth){$("#nobt").hidden=false;return}
-  if(connected)return;
-  try{
-    status(all?"Pick your strip from everything nearby…":"Pick your strip (ELK-BLEDOM)…");
-    const d=await navigator.bluetooth.requestDevice(all
-      ?{acceptAllDevices:true,optionalServices:SERVICES.map(s=>s.svc)}
-      :{filters:FILTERS,optionalServices:SERVICES.map(s=>s.svc)});
-    await attach(d);
-  }catch(e){status("Not connected");log("connect: "+(e.name||"")+" "+e.message);showHelp(explain(e))}
-}
-async function onDisc(){
-  if(!connected&&!chr)return; // already handling this drop
-  connected=false;chr=null;$("#connect").textContent="Connect";setConnectedUI(false);
-  if(!wantConnected){status("Disconnected");return}
-  status("Signal lost, reconnecting…");log("disconnected, retrying");
-  for(let i=0;i<20&&wantConnected&&!connected;i++){
-    await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),8000)));
-    try{await attach(dev);return}catch(e){log("retry "+(i+1)+": "+e.message)}
-  }
-  status("Disconnected — tap Connect");showHelp("Lost the strip and couldn't get it back. If Lotus Lantern was opened, close it, then tap Scan again.");
-}
-async function autoReconnect(){ // reuse a strip this browser already paired with
-  try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();
-    if(!ds.length)return;const d=ds[0];log("found saved strip "+(d.name||""));
-    if(d.watchAdvertisements){ // only connect once the strip is actually advertising (free, not held by another app)
-      const seen=new Promise(r=>d.addEventListener("advertisementreceived",r,{once:true}));
-      await d.watchAdvertisements();
-      await withTimeout(seen,8000,"strip didn't answer (busy)");
-      try{d.unwatchAdvertisements?.()}catch(_){}
-    }
-    await attach(d);
-  }catch(e){log("auto-reconnect: "+e.message);status("Not connected — tap Connect")}
-}
+let attachP=null;
+async function attach(d){while(attachP){try{await attachP}catch(_){}if(connected&&dev===d)return}
+  attachP=withTimeout(doAttach(d),20000,"connect");try{return await attachP}catch(e){try{d.gatt.disconnect()}catch(_){}throw e}finally{attachP=null}}
+async function doAttach(d){attaching=true;try{
+  dev=d;dev.removeEventListener?.("gattserverdisconnected",onDisc);dev.addEventListener("gattserverdisconnected",onDisc);setStatus("Connecting to "+(dev.name||"strip")+"…");
+  let server;chr=null;try{server=await withTimeout(dev.gatt.connect(),12000,"strip didn't answer (busy)")}catch(e){try{dev.gatt.disconnect()}catch(_){}throw e}let c=null;
+  for(const s of SERVICES){try{c=await(await server.getPrimaryService(s.svc)).getCharacteristic(s.chr);break}catch(e){}}
+  if(!c){try{dev.gatt.disconnect()}catch(_){}throw new Error("control channel not found")}
+  if(/^MELK|^MODELX/i.test(dev.name||"")){await withTimeout(c.writeValue(new Uint8Array([0x7e,7,0x83])),WRITE_TIMEOUT,"login");await sleep(1000);await withTimeout(c.writeValue(new Uint8Array([0x7e,4,4])),WRITE_TIMEOUT,"login")}
+  const pr=c.properties||{};ackMode=!!pr.write;canRead=!ackMode&&!!pr.read;cmdQ.clear();pending=null;fails=0;
+  await withTimeout(writeOne(powered?CMD.on():CMD.off(),c),WRITE_TIMEOUT,"first command"); // the strip answered = really connected
+  linkGen++;chr=c;busyGen=-1;
+  lastOkAt=Date.now();connected=true;want=true;store.set("want",true);last="";briSent=-1;setStatus("Connected: "+(dev.name||"strip"),true);log("connected "+(dev.name||"")+(ackMode?" (acknowledged writes)":canRead?" (write + read receipts)":" (paced writes, "+NR_GAP+" ms)")+" props:"+Object.keys(pr).filter(k=>pr[k]).join(","));
+  applyBri(true);showConn();setConnectedUI(true);
+  if(powered&&current){last="";}else if(powered&&!current){const l=find(store.get("last"));if(l)play(l)}}
+  catch(e){chr=null;connected=false;throw e}
+  finally{attaching=false}}
+async function connect(all){if(!navigator.bluetooth){$("#nobt").hidden=false;return}
+  if(connected){checkLink("tap");log("already connected to "+(dev&&dev.name||"strip"));return}
+  // same strip as before: reconnect without the chooser (4 s cap so the tap still counts for the chooser if it fails)
+  if(dev&&!reconnecting&&!all){want=true;try{await withTimeout(attach(dev),4000,"quick reconnect");if(connected)return}catch(e){log("quick reconnect failed: "+e.message)}}
+  try{setStatus(all?"Pick your strip from everything nearby…":"Pick your strip (ELK-BLEDOM)…");
+    const d=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:SERVICES.map(s=>s.svc)}:{filters:FILTERS,optionalServices:SERVICES.map(s=>s.svc)});
+    want=true;await attach(d)}catch(e){setStatus("Not connected");log("connect: "+(e.name||"")+" "+e.message);showHelp(explain(e))}}
+let reconnecting=false;
+async function onDisc(){linkGen++;connected=false;chr=null;showConn();setConnectedUI(false);if(!want){setStatus("Disconnected");return}
+  reconnect()}
+let kick=null;const nap=ms=>new Promise(r=>{kick=r;setTimeout(r,ms)});
+async function reconnect(){if(reconnecting||!dev)return;reconnecting=true;setStatus("Reconnecting…");showConn();
+  // keep trying for as long as the app is open (strip on a wall switch can come back hours later); first tries are fast
+  for(let i=0;want&&!connected;i++){if(i)await nap(Math.min(400*i,5000));if(connected||!want)break;if(document.hidden){await nap(2000);i=0;continue}
+    try{await attach(dev)}catch(e){if(i<5||i%10===0)log("retry "+(i+1)+": "+e.message);if(i===3)setStatus("Reconnecting… (if it keeps failing: close the Lotus Lantern app, it holds the strip)")}}
+  reconnecting=false;showConn();if(!connected){setStatus("Disconnected — tap Connect");showHelp("Lost the strip and couldn't get it back. If Lotus Lantern was opened, close it, then tap Scan again.")}}
+async function autoReconnect(){try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();if(!ds.length)return;log("saved strip found");
+    try{await attach(ds[0]);return}catch(e){log("direct reconnect failed: "+e.message)}
+    // Chrome often needs to "see" the strip advertise before a remembered device can connect
+    if(ds[0].watchAdvertisements){const ac=new AbortController();ds[0].addEventListener("advertisementreceived",async()=>{ac.abort();try{await attach(ds[0])}catch(e){log("reconnect: "+e.message)}},{once:true});
+      await ds[0].watchAdvertisements({signal:ac.signal});setStatus("Looking for your strip…");setTimeout(()=>ac.abort(),30000)}}
+  catch(e){log("auto-reconnect: "+e.message)}}
 
-// ===== Animation engine =====
-const hsv=(h,s,v)=>{h=((h%1)+1)%1;const i=Math.floor(h*6),f=h*6-i,p=v*(1-s),q=v*(1-f*s),u=v*(1-(1-f)*s);const[r,g,b]=[[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][i%6];return[r*255,g*255,b*255]};
-const hex=h=>{const n=parseInt(h.replace("#",""),16);return[n>>16,(n>>8)&255,n&255]};
-const mix=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);
-const ease=k=>0.5-0.5*Math.cos(Math.PI*Math.max(0,Math.min(1,k)));
-const noise=(()=>{const p=[];for(let i=0;i<1024;i++)p[i]=Math.random();return x=>{const i=Math.floor(x),f=x-i;return p[i&1023]+(p[(i+1)&1023]-p[i&1023])*ease(f)}})();
-// palette styles: every theme = colors + a style
-const STYLE={
-  solid:(c)=>()=>c[0],
-  fade:(c,o)=>t=>{const hold=o.hold??1.5,fd=o.fade??2,per=hold+fd,n=c.length,x=t%(per*n),i=Math.floor(x/per),f=x-i*per;return f<hold?c[i]:mix(c[i],c[(i+1)%n],ease((f-hold)/fd))},
-  jump:(c,o)=>t=>c[Math.floor(t/(o.hold??1))%c.length],
-  breathe:(c,o)=>t=>{const per=o.per??5,i=Math.floor(t/per)%c.length,k=ease(Math.sin(Math.PI*(t%per)/per));return c[i].map(x=>x*(0.06+0.94*k))},
-  strobe:(c,o)=>t=>{const r=o.rate??6,i=Math.floor(t*r/2)%c.length;return (t*r)%2<1?c[i]:[0,0,0]},
-  twinkle:(c,o)=>(t,s)=>{const i=Math.floor(t*(o.rate??3));if(s.i!==i){s.i=i;s.a=s.b||c[0];s.b=c[Math.floor(Math.random()*c.length)];s.t=t}const k=ease((t-s.t)*(o.rate??3)*2);const v=0.75+0.25*noise(t*7);return mix(s.a,s.b,k).map(x=>x*v)},
-  flicker:(c)=>t=>{const n=noise(t*6)*0.6+noise(t*17+9)*0.4;return mix(c[0],c[1]||c[0],n).map(x=>x*(0.6+0.4*n))},
-};
-const T=(name,cat,colors,style="fade",o={},tags="")=>({name,cat,colors:colors.map(hex),hexes:colors,style,o,tags:(name+" "+cat+" "+tags).toLowerCase(),fn:STYLE[style](colors.map(hex),o)});
-const FX=(name,cat,fn,bar,tags="")=>({name,cat,fn,hexes:bar,style:"effect",tags:(name+" "+cat+" "+tags).toLowerCase(),fx:true});
+// ===== themes =====
+// stable ids (name+vendor). v1 used index ids "t{i}_{slug}" -> migrate saved favorites / last / schedule once.
+const THEMES=THEME_DATA.map(t=>{const r=LL.recipe(t);return Object.assign(t,{r,tags:(t.n+" "+t.c+" "+t.v+" "+t.tr+" "+(t.ref||"")).toLowerCase()})});
+const migrateId=id=>{const m=/^t(\d+)_/.exec(id||"");return m&&typeof THEME_V1_IDS!=="undefined"&&THEME_V1_IDS[+m[1]]?THEME_V1_IDS[+m[1]]:id};
+if(!store.get("idv2",false)){store.set("favs",store.get("favs",[]).map(migrateId));["last","schTheme"].forEach(k=>{const v=store.get(k);if(v)store.set(k,migrateId(v))});store.set("idv2",true)}
+// v3: cut/merged themes map to their closest replacement so no favorite disappears (idempotent; runs every load)
+const remapId=id=>(typeof THEME_V3_REMAP!=="undefined"&&THEME_V3_REMAP[id])||id;
+{const f=store.get("favs",[]),g=[...new Set(f.map(remapId))];if(JSON.stringify(f)!==JSON.stringify(g))store.set("favs",g);["last","schTheme"].forEach(k=>{const v=store.get(k);if(v&&remapId(v)!==v)store.set(k,remapId(v))})}
+for(const c of store.get("custom",[]))THEMES.push(mk(c));
+function mk(c){return{id:c.id,n:c.n,v:"Mine",c:"⭐ My Themes",x:c.x,tr:c.tr||"",r:c.r,tags:(c.n+" mine").toLowerCase()}}
+const find=id=>THEMES.find(t=>t.id===id);
+const MOTION_NAMES={blackout:"Wing flicker",static:"Static",sequence:"Sequence",jump:"Jump",chase:"Chase",march:"March",fade:"Fade",progression:"Progression",river:"River",wave:"Wave",seqfade:"Sequence fade",breathe:"Breathe",fadeinout:"Fade in/out",paint:"Paint",streak:"Streak",comet:"Comet",bolt:"Bolt",pulse:"Pulse",strobe:"Strobe",random:"Random",rainbow:"Color wheel",fire:"Fire",candle:"Candle",sprinkle:"Sprinkle",shimmer:"Heat shimmer",stars:"Stars",twinkle:"Twinkle",accent:"Base + accents",timeline:"Designer score",call:"Call & response",burst:"Sparkle bursts",huechase:"Hue chase",fireworks:"Fireworks",takeover:"Takeover",arcade:"Arcade",ripple:"Ripple",swing:"Swing",stacker:"Stacker",ramp:"Slow ramp",spooky:"Spooky eyes",passby:"Pass-by",aurora:"Aurora",marquee:"Marquee",neon:"Neon",flashlight:"Flashlight sweep",charge:"Charge & release",beacon:"Rotating beacon",wigwag:"Wig-wag",caustic:"Water caustics",portal:"Energy swirl",alphabet:"Bulb letters"};
+const OV_NAMES={twinkle:"twinkle",snow:"snowflakes",lightning:"lightning",sprinkle:"shimmer",flicker:"candle flicker",glitter:"glitter",swell:"swell",burst3:"strobe bursts"};
+const ACC_NAMES={twinkle:"twinkles",comet:"comets",pulse:"pulses",swell:"swells"};
+const motionLabel=r=>(r.m==="accent"?"Base + "+(ACC_NAMES[r.shape]||"accents"):MOTION_NAMES[r.m]||r.m)+(r.ov&&r.ov.length?" + "+r.ov.map(o=>OV_NAMES[o]||o).join(" + "):"");
 
-const THEMES=[
- // ---- Animated effects (custom-coded) ----
- FX("Rainbow Flow","✨ Effects",t=>hsv(t*0.08,1,1),["#f00","#ff0","#0f0","#0ff","#00f","#f0f"]),
- FX("Aurora","✨ Effects",t=>hsv(0.33+0.42*noise(t*0.35),0.85,0.35+0.65*noise(t*0.6+50)),["#00ff88","#00c8ff","#8a2be2"],"northern lights"),
- FX("Fireplace","✨ Effects",t=>{const n=noise(t*6)*0.6+noise(t*17+9)*0.4;return[255*(0.75+0.25*n),70*n*n+20*n,0]},["#ff3000","#ff7a00","#ffb000"],"fire flame cozy"),
- FX("Candlelight","✨ Effects",t=>{const n=0.7+0.3*noise(t*3.5);return[255*n,110*n,18*n]},["#ff9a30","#ff7a10"],"cozy calm"),
- FX("Ocean Waves","✨ Effects",t=>mix([0,30,120],[0,190,200],ease((Math.sin(t*0.9)+1)/2)*0.8+0.2*noise(t*2)),["#001e78","#00bec8"],"sea water"),
- FX("Lightning Storm","✨ Effects",(t,s)=>{if(s.next==null||t<(s.lt||0))s.next=t+2+Math.random()*5;s.lt=t;if(t>s.next){s.f=t;s.next=t+1.5+Math.random()*7;s.d=Math.random()<.5}const d=t-(s.f??-9),f=Math.exp(-d*14)+(s.d&&d>.12?Math.exp(-(d-.12)*16):0);return d<1?mix([8,10,40],[230,235,255],Math.min(1,f)):[8,10,40+12*noise(t)]},["#080a28","#e6ebff"],"thunder"),
- FX("Heartbeat","✨ Effects",t=>{const x=t%1.2,p=Math.exp(-((x-.1)**2)/.002)+.7*Math.exp(-((x-.32)**2)/.002);return[255*Math.min(1,.08+p),0,8*p]},["#ff0000","#300000"],"love"),
- FX("Police","✨ Effects",t=>{const x=(t*4)%2,on=(x%.5)<.25;return x<1?(on?[255,0,0]:[0,0,0]):(on?[0,0,255]:[0,0,0])},["#f00","#00f"],"cop siren"),
- FX("Party Strobe","✨ Effects",(t,s)=>{const i=Math.floor(t*6);if(s.i!==i){s.i=i;s.c=hsv(Math.random(),1,1)}return s.c},["#f0f","#0ff","#ff0"],"club rave"),
- FX("Matrix","✨ Effects",t=>{const n=noise(t*9);return[0,60+195*(n>.55?n:n*.4),20*n]},["#003300","#00ff40"],"hacker"),
- FX("Sunrise Wake-up","✨ Effects",t=>{const k=Math.min(1,t/600);return mix(mix([0,0,0],[180,30,0],Math.min(1,k*2)),[255,190,120],Math.max(0,k*2-1))},["#000","#b41e00","#ffbe78"],"alarm morning 10 minutes"),
- FX("Lava Lamp","✨ Effects",t=>hsv(0.92+0.12*noise(t*0.4),1,0.5+0.5*noise(t*0.7+20)),["#ff0050","#ff4000","#ff0090"]),
- FX("Galaxy","✨ Effects",t=>hsv(0.62+0.2*noise(t*0.3),0.9,0.25+0.75*noise(t*1.3+80)**2),["#1a0050","#5000c8","#ff00c8"],"space stars"),
- FX("Disco","✨ Effects",(t,s)=>{const i=Math.floor(t*2.5);if(s.i!==i){s.i=i;s.a=s.b||[255,0,255];s.b=hsv(Math.random(),1,1)}return mix(s.a,s.b,ease((t*2.5)%1*3))},["#f0f","#0ff","#ff0","#f00"]),
- // ---- Holidays ----
- T("Christmas Classic","🎄 Holidays",["#ff0000","#00c020","#ffffff"],"fade",{hold:2,fade:1.5},"xmas december"),
- T("Christmas Twinkle","🎄 Holidays",["#ff0000","#00c020","#ffb050","#ffffff"],"twinkle",{rate:2},"xmas december"),
- T("Candy Cane","🎄 Holidays",["#ff0000","#ffffff"],"jump",{hold:0.8},"xmas peppermint"),
- T("Winter Wonderland","🎄 Holidays",["#ffffff","#80d0ff","#2060ff"],"fade",{hold:2,fade:3},"snow frozen ice"),
- T("Hanukkah","🎄 Holidays",["#0038ff","#ffffff","#80b0ff"],"fade",{hold:2,fade:2},"chanukah"),
- T("New Year's Eve","🎄 Holidays",["#ffd700","#ffffff","#c0c0ff"],"strobe",{rate:5},"nye party"),
- T("Valentine's Day","🎄 Holidays",["#ff0040","#ff60a0","#ffffff"],"breathe",{per:4},"love february"),
- T("St. Patrick's Day","🎄 Holidays",["#00b030","#40ff60","#ffd700"],"fade",{hold:1.5,fade:2},"irish march"),
- T("Easter","🎄 Holidays",["#ffb0d0","#b0e0ff","#fff0a0","#c8a0ff"],"fade",{hold:2,fade:3},"spring pastel april"),
- T("Cinco de Mayo","🎄 Holidays",["#00a050","#ffffff","#ff0020"],"fade",{hold:1.5,fade:1.5},"mexico may"),
- T("Memorial Day","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"fade",{hold:3,fade:3},"may"),
- T("Fourth of July","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"fade",{hold:1.5,fade:1},"independence usa july america"),
- T("Fireworks","🎄 Holidays",["#ff0000","#ffffff","#0030ff","#ffd700"],"strobe",{rate:7},"july nye"),
- T("Halloween","🎄 Holidays",["#ff6000","#8000ff","#30ff00"],"fade",{hold:1.5,fade:1.5},"spooky october"),
- T("Haunted House","🎄 Holidays",["#ff5000","#200040"],"flicker",{},"spooky october halloween"),
- T("Día de los Muertos","🎄 Holidays",["#ff00a0","#ff8000","#ffd000","#8000ff"],"fade",{hold:1.5,fade:2},"day of the dead november"),
- T("Thanksgiving","🎄 Holidays",["#ff6a00","#ffa000","#b03000","#ffd060"],"fade",{hold:2,fade:3},"fall autumn november"),
- T("Diwali","🎄 Holidays",["#ffb000","#ff4000","#ff00a0"],"twinkle",{rate:2},"festival of lights"),
- T("Mardi Gras","🎄 Holidays",["#8000c0","#00b040","#ffd000"],"jump",{hold:0.8},"february"),
- T("Pride","🎄 Holidays",["#ff0000","#ff8000","#ffee00","#00c000","#0040ff","#8000c0"],"fade",{hold:1,fade:1},"june rainbow"),
- T("Mother's Day","🎄 Holidays",["#ff80c0","#ffffff","#ff40a0"],"breathe",{per:5},"may"),
- T("Veterans Day","🎄 Holidays",["#ff0000","#ffffff","#0030ff"],"breathe",{per:5},"november"),
- // ---- Texas teams ----
- T("Texas Longhorns","🏈 Texas Teams",["#bf5700","#ffffff"],"fade",{hold:2,fade:1.5},"ut austin hook em burnt orange"),
- T("Longhorns Gameday","🏈 Texas Teams",["#bf5700","#ffffff"],"strobe",{rate:4},"ut austin hook em"),
- T("Dallas Cowboys","🏈 Texas Teams",["#0040ff","#c0c8d0","#ffffff"],"fade",{hold:2,fade:1.5},"nfl"),
- T("Houston Texans","🏈 Texas Teams",["#03202f","#a71930","#ffffff"],"fade",{hold:2,fade:1.5},"nfl"),
- T("Texas A&M","🏈 Texas Teams",["#600010","#ffffff"],"fade",{hold:2,fade:1.5},"aggies gig em maroon"),
- T("Baylor Bears","🏈 Texas Teams",["#004030","#ffb800"],"fade",{hold:2,fade:1.5},"sic em"),
- T("TCU","🏈 Texas Teams",["#4d1979","#ffffff"],"fade",{hold:2,fade:1.5},"horned frogs"),
- T("Texas Tech","🏈 Texas Teams",["#cc0000","#000000","#ffffff"],"fade",{hold:2,fade:1.5},"red raiders"),
- T("Austin FC","🏈 Texas Teams",["#00b140","#000000"],"fade",{hold:2,fade:1.5},"mls soccer verde"),
- T("San Antonio Spurs","🏈 Texas Teams",["#c4ced4","#000000","#ffffff"],"fade",{hold:2,fade:1.5},"nba"),
- T("Dallas Mavericks","🏈 Texas Teams",["#0053bc","#b8c4ca","#002b5e"],"fade",{hold:2,fade:1.5},"mavs nba"),
- T("Houston Rockets","🏈 Texas Teams",["#ce1141","#ffffff"],"fade",{hold:2,fade:1.5},"nba"),
- T("Houston Astros","🏈 Texas Teams",["#eb6e1f","#002d62"],"fade",{hold:2,fade:1.5},"mlb"),
- T("Texas Rangers","🏈 Texas Teams",["#003278","#c0111f","#ffffff"],"fade",{hold:2,fade:1.5},"mlb"),
- // ---- Utah teams ----
- T("Utah Utes","🏔 Utah Teams",["#cc0000","#ffffff"],"fade",{hold:2,fade:1.5},"university of utah"),
- T("BYU Cougars","🏔 Utah Teams",["#002e5d","#ffffff"],"fade",{hold:2,fade:1.5},"byu"),
- T("Utah Jazz","🏔 Utah Teams",["#4b0082","#00b04f","#ffc000"],"fade",{hold:2,fade:1.5},"nba"),
- T("Utah State","🏔 Utah Teams",["#0f2439","#c0c8d0"],"fade",{hold:2,fade:1.5},"aggies"),
- // ---- TV & movie vibes (original names; tags let you search by show title) ----
- FX("Upside Down","🎬 TV & Movie Vibes",(t,s)=>{const n=noise(t*4);if(Math.random()<0.004)s.f=t;const fl=s.f!=null&&t-s.f<0.25&&(t*30%2<1);return fl?[255,40,30]:[150*n*n+20,4,10+18*n]},["#200008","#ff2a1e","#0a0010"],"stranger things 80s horror"),
- T("Neon Noir City","🎬 TV & Movie Vibes",["#ff6a00","#00c8c8","#ff0080","#1a0040"],"fade",{hold:2,fade:3},"blade runner cyberpunk rain"),
- T("Grid Runner","🎬 TV & Movie Vibes",["#00e8ff","#ff7a00"],"fade",{hold:1.2,fade:0.8},"tron legacy"),
- T("Desert Lab","🎬 TV & Movie Vibes",["#3ad0ff","#f2c200","#2a7a2a"],"fade",{hold:2,fade:2.5},"breaking bad blue crystal albuquerque"),
- T("Pastel Hotel","🎬 TV & Movie Vibes",["#ff8fb4","#a050c0","#e02840","#ffd0e0"],"fade",{hold:2,fade:3},"grand budapest wes anderson"),
- T("Red Light Green Light","🎬 TV & Movie Vibes",["#ff2a7a","#00a88a"],"jump",{hold:1.5},"squid game"),
- T("Glitter Haze","🎬 TV & Movie Vibes",["#8a2be2","#ff3cac","#2b86ff"],"twinkle",{rate:2.5},"euphoria"),
- T("Vice City","🎬 TV & Movie Vibes",["#ff2d95","#00e5d4","#ff9f1c"],"fade",{hold:2,fade:2},"miami vice gta"),
- T("Dream House","🎬 TV & Movie Vibes",["#ff2ea6","#ff8ccf","#ffffff"],"fade",{hold:2,fade:2},"barbie"),
- T("Gothic Academy","🎬 TV & Movie Vibes",["#3a005a","#000000","#9a00ff"],"breathe",{per:6},"wednesday addams"),
- T("Dragonfire","🎬 TV & Movie Vibes",["#ff2000","#ff8a00"],"flicker",{},"game of thrones house of the dragon"),
- T("The Long Night","🎬 TV & Movie Vibes",["#9ad8ff","#1a3aff","#ffffff"],"breathe",{per:7},"game of thrones winter white walkers"),
- T("Macrodata","🎬 TV & Movie Vibes",["#1fb8a8","#e8f4f0","#0a3a5a"],"fade",{hold:3,fade:3},"severance lumon office"),
- T("Fungal Glow","🎬 TV & Movie Vibes",["#c8ff40","#ff7a00","#203010"],"flicker",{},"the last of us"),
- T("Spice Desert","🎬 TV & Movie Vibes",["#ff8a1c","#c84a00","#40a0ff"],"fade",{hold:3,fade:3},"dune arrakis"),
- FX("Bioluminescent Night","🎬 TV & Movie Vibes",t=>hsv(0.5+0.28*noise(t*0.5),0.9,0.2+0.8*noise(t*2+30)**1.5),["#00e0ff","#6a00ff","#00ffa0"],"avatar pandora"),
- FX("Saber Duel","🎬 TV & Movie Vibes",(t,s)=>{const c=Math.floor(t/1.2)%2?[255,0,0]:[0,60,255];const hit=(t%1.2)<0.08;return hit?[255,255,255]:c.map(x=>x*(0.85+0.15*noise(t*20)))},["#ff0000","#ffffff","#003cff"],"star wars lightsaber"),
- T("Ecto Green","🎬 TV & Movie Vibes",["#7dff00","#00ff60"],"breathe",{per:3},"ghostbusters slime"),
- T("Lion House","🎬 TV & Movie Vibes",["#a00010","#ffb000"],"fade",{hold:2,fade:2},"harry potter gryffindor"),
- T("Serpent House","🎬 TV & Movie Vibes",["#0a6a2a","#c0c8d0"],"fade",{hold:2,fade:2},"harry potter slytherin"),
- FX("Multiverse Glitch","🎬 TV & Movie Vibes",(t,s)=>{const i=Math.floor(t*5);if(s.i!==i){s.i=i;s.c=[[255,0,170],[0,230,255],[255,230,0],[255,0,60]][Math.floor(Math.random()*4)];s.g=Math.random()<.3}return s.g&&(t*40%2<1)?[255,255,255]:s.c},["#ff00aa","#00e6ff","#ffe600"],"spider-verse spiderman comic"),
- T("Red Room","🎬 TV & Movie Vibes",["#b00010","#300000"],"breathe",{per:6},"twin peaks lynch"),
- T("Springfield","🎬 TV & Movie Vibes",["#ffd90f","#2f64d6","#ff5aa0"],"jump",{hold:1.5},"the simpsons cartoon"),
- T("Mushroom Kingdom","🎬 TV & Movie Vibes",["#ff0000","#0050ff","#ffd000","#00c000"],"jump",{hold:0.9},"mario video game"),
- // ---- Unexpected color combos ----
- T("Dragon Fruit","🎨 Unexpected Combos",["#ff1a8c","#8aff1a"],"fade",{hold:2,fade:2}),
- T("Koi Pond","🎨 Unexpected Combos",["#ff6a00","#00a8a8","#ffffff"],"fade",{hold:2,fade:3}),
- T("Black-Light Poster","🎨 Unexpected Combos",["#6a00ff","#d0ff00","#ff00d4"],"fade",{hold:1.5,fade:1.5},"uv"),
- T("Jellyfish Bloom","🎨 Unexpected Combos",["#ff5ad0","#7a3cff","#00d8ff"],"breathe",{per:5}),
- T("Peach & Teal","🎨 Unexpected Combos",["#ff9a6a","#00b4b4"],"fade",{hold:3,fade:3}),
- T("Mint & Coral","🎨 Unexpected Combos",["#4dffb0","#ff6a5a"],"fade",{hold:3,fade:3}),
- T("Absinthe","🎨 Unexpected Combos",["#8aff00","#ffc000","#004a20"],"fade",{hold:2,fade:3}),
- T("Ultraviolet Lime","🎨 Unexpected Combos",["#4b00ff","#b8ff00"],"jump",{hold:1.2}),
- T("Blood Moon","🎨 Unexpected Combos",["#ff3000","#600000","#ff8a40"],"breathe",{per:7}),
- T("Rose Gold","🎨 Unexpected Combos",["#ff9a8a","#ffc08a","#ff7aa0"],"fade",{hold:3,fade:4}),
- T("Cyber Yellow","🎨 Unexpected Combos",["#ffe600","#ff00a0","#00e5ff"],"jump",{hold:0.7},"cyberpunk 2077"),
- T("Peacock","🎨 Unexpected Combos",["#0050a0","#00a890","#5aff4a","#8a00c0"],"fade",{hold:2,fade:3}),
- T("Cotton Candy","🎨 Unexpected Combos",["#ff9ad8","#9ad8ff"],"fade",{hold:2,fade:3}),
- T("Sour Candy","🎨 Unexpected Combos",["#ff2a00","#ffe600","#00ff40","#0080ff"],"jump",{hold:0.5}),
- T("Toxic Waste","🎨 Unexpected Combos",["#9aff00","#7a00ff"],"flicker"),
- T("Golden Hour","🎨 Unexpected Combos",["#ffb000","#ff6a3c","#ffd88a"],"fade",{hold:3,fade:5}),
- T("Mermaid Lagoon","🎨 Unexpected Combos",["#00ffc8","#0090ff","#c000ff"],"fade",{hold:2,fade:3}),
- T("Lavender Haze","🎨 Unexpected Combos",["#b48aff","#ff9ad0","#7a5aff"],"breathe",{per:6}),
- T("Arctic Fox","🎨 Unexpected Combos",["#e0f8ff","#8ab4ff","#ffffff"],"twinkle",{rate:1.5}),
- T("Inferno & Ice","🎨 Unexpected Combos",["#ff3000","#00c8ff"],"fade",{hold:1.5,fade:1.5}),
- // ---- Seasons ----
- T("Spring Bloom","🍂 Seasons",["#ffb0d0","#a0ff80","#fff080"],"fade",{hold:2,fade:3}),
- T("Summer Sunset","🍂 Seasons",["#ff8000","#ff3c50","#c81e8c","#5a14a0"],"fade",{hold:2,fade:4}),
- T("Fall Leaves","🍂 Seasons",["#ff6000","#c03000","#ffb000","#802000"],"fade",{hold:2,fade:3},"autumn"),
- T("Winter Ice","🍂 Seasons",["#c0f0ff","#4080ff","#ffffff"],"fade",{hold:2,fade:3},"snow cold"),
- // ---- Everyday / moods ----
- T("Warm White","🏡 Everyday",["#ffb46b"],"solid",{},"accent porch"),
- T("Soft White","🏡 Everyday",["#ffd8a8"],"solid"),
- T("Daylight","🏡 Everyday",["#fff0e0"],"solid",{},"focus work"),
- T("Movie Night","🏡 Everyday",["#461600"],"solid",{},"dim"),
- T("Chill","🏡 Everyday",["#3c28ff","#00a0ff","#8a00ff"],"fade",{hold:3,fade:5},"relax"),
- T("Romance","🏡 Everyday",["#ff0040","#a00060"],"breathe",{per:6},"date night"),
- T("Gaming","🏡 Everyday",["#00ffff","#ff00ff"],"fade",{hold:1,fade:1.5},"rgb setup"),
- T("Vaporwave","🏡 Everyday",["#ff00aa","#00e6ff","#8c00ff"],"fade",{hold:1.5,fade:2.5},"retro synthwave"),
- T("Tropical","🏡 Everyday",["#00e0c0","#ff6080","#ffd000"],"fade",{hold:2,fade:2},"beach"),
- T("Forest","🏡 Everyday",["#0a5a1e","#3ca03c","#7a5a1e"],"fade",{hold:3,fade:4},"nature woods"),
- T("Deep Sleep","🏡 Everyday",["#200040"],"breathe",{per:8},"night bedtime"),
- T("Security Bright","🏡 Everyday",["#ffffff"],"solid",{},"porch"),
-];
-THEMES.forEach((t,i)=>t.id="t"+i+"_"+t.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"));
-// custom themes from storage
-for(const c of store.get("custom",[])){const t=T(c.name,"⭐ My Themes",c.colors,c.style,c.o||{});t.id=c.id;THEMES.push(t)}
+// ===== mood (Day / Evening / Night) =====
+// v2 review: dimming moved to the strip's own brightness command so colors keep full 8-bit resolution
+// (v1 scaled RGB: Night left red with 14 PWM steps and pure blue at 0,1,4 = effectively off).
+// Warm shift now applies to whites/pastels only (chroma-weighted) so a blue or green theme stays that color at night.
+const MOODS={day:{spd:1,cap:1,warm:0,label:"Day"},evening:{spd:0.75,cap:0.55,warm:0.5,label:"Evening"},night:{spd:0.5,cap:0.22,warm:0.85,label:"Night"}};
+const TINT={evening:LL.ledColor("#FFC58F"),night:LL.ledColor("#FF9329")}; // FastLED Tungsten40W (~2600 K) / Candle (~1900 K)
+let moodSel=store.get("mood","auto");
+// --- sun times (NOAA approximation). Location: saved GPS fix, else a city for the phone's time zone (Austin for Central). ---
+const TZLOC={"America/Chicago":[30.27,-97.74],"America/Denver":[40.76,-111.89],"America/Boise":[43.6,-116.2],"America/Phoenix":[33.45,-112.07],"America/Los_Angeles":[34.05,-118.24],"America/New_York":[40.71,-74.0],"America/Anchorage":[61.2,-149.9],"Pacific/Honolulu":[21.3,-157.86]};
+function homeLoc(){const g=store.get("geo");if(g)return g;let tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}return TZLOC[tz]||[35,-new Date().getTimezoneOffset()/4]}
+function sunTimes(d=new Date()){const[lat,lon]=homeLoc(),rad=Math.PI/180,start=new Date(d.getFullYear(),0,0),N=Math.floor((d-start)/864e5);
+  const g=2*Math.PI/365*(N-1),eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g)),
+  dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const ha=Math.acos(Math.max(-1,Math.min(1,Math.cos(90.833*rad)/(Math.cos(lat*rad)*Math.cos(dec))-Math.tan(lat*rad)*Math.tan(dec))))/rad;
+  const utcMid=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()),mk=min=>new Date(utcMid+min*60000);
+  return{rise:mk(720-4*(lon+ha)-eq),set:mk(720-4*(lon-ha)-eq)}}
+function moodNow(){if(moodSel!=="auto")return moodSel;const now=new Date(),{rise,set}=sunTimes(now),h=now.getHours();
+  if(h>=22||now<rise)return"night";if(now>=new Date(+set-20*60000))return"evening";return"day"}
+const CALM={call:"fade",burst:"stars",huechase:"progression",strobe:"breathe",arcade:"fade",fireworks:"stars",random:"fade",chase:"fade",passby:"fade",march:"fade",streak:"comet",bolt:"seqfade",takeover:"fade",spooky:"breathe",charge:"breathe",portal:"breathe",alphabet:"fade",stacker:"fade"};
+// v3: each theme can carry its own designed Night (nt) / Evening (ev) version; the generic calm-down rules cover the rest
+function moodRecipe(r,mo,th){if(th&&th[mo==="night"?"nt":mo==="evening"?"ev":"_"]){const R=Object.assign({},r,th[mo==="night"?"nt":"ev"]);R.ov=R.ov||[];if(mo==="night"){R.ov=R.ov.filter(o=>o!=="lightning"&&o!=="burst3")}return R}
+  const R=Object.assign({},r);
+  if(mo==="night"&&CALM[R.m]){if(th&&R.m!=="strobe"&&th.x.filter(x=>x.toUpperCase()!=="#000000").length===1){R.m="breathe";R.per=7;R.depth=0.5;R.ov=[];return R}R.m=CALM[R.m];R.hold=Math.max(R.hold||2,3);R.fade=Math.max(R.fade||1.5,2.5);R.per=Math.max(R.per||5,6);R.irregular=false;R.ov=(R.ov||[]).filter(o=>o!=="lightning")}
+  if(mo==="night"&&R.m==="timeline")R.seq=R.seq.map(g=>[g[0],g[1],Math.max(g[2]||0,Math.min(g[1]*0.5,0.6)),g[3],g[4]].filter(v=>v!==undefined)); // soften hard cuts
+  if(mo==="night"&&R.m==="accent"&&R.shape==="comet")R.shape="swell";
+  if(mo==="night"){R.ov=(R.ov||[]).filter(o=>o!=="lightning"&&o!=="burst3");if(R.m==="beacon"){R.per=Math.max(R.per||1,3);R.floor=Math.max(R.floor||0,0.3)}if(R.m==="wigwag"){R.fpm=Math.min(R.fpm||50,30);R.edge=0.4}if(R.m==="flashlight")R.slow=2;if(R.m==="neon")R.calm=true;if(R.m==="candle")R.gusty=0.5;if(R.m==="breathe")R.per=Math.max(R.per||5,7);if(R.m==="timeline")R.seq=R.seq.map(g=>[g[0],g[1]*1.6,Math.max(g[2]||0,Math.min(g[1]*0.6,1.2)),g[3],g[4]].filter(v=>v!==undefined))}
+  if(mo==="evening"&&R.m==="strobe")R.rate=Math.min(R.rate||3,1.5);
+  return R}
+function moodColor(c,mo){const w=MOODS[mo].warm;if(!w)return c;const mx=Math.max(...c);if(mx<=0)return c;
+  const k=w*Math.max(0,Math.min(1,1-LL.chroma(c)/0.12));if(k<=0.01)return c;
+  const t=TINT[mo],tm=Math.max(...t);return LL.mix(c,t.map(v=>v/tm*mx),k)}
+// hardware brightness = user slider x mood cap x sleep fade, eased so mood changes glide instead of jumping
+let capNow=MOODS[moodNow()].cap,sleepF=1,briSent=-1;
+function applyBri(force){const v=Math.max(1,Math.round(+$("#bri").value*capNow*sleepF));if(v!==briHW){briHW=v;swHex="";last=""}if(!connected)return;if(!powered){briSent=-1;return}if(v!==briSent||force){briSent=v;send(CMD.bri(v))}}
+let capFastUntil=0; // manual mood pick: ~1.5 s glide; automatic sunset/10 PM changes: ~20 s glide
+setInterval(()=>{const tgt=MOODS[moodNow()].cap;if(Math.abs(capNow-tgt)>0.003){capNow+= (tgt-capNow)*(Date.now()<capFastUntil?0.6:0.08);if(Math.abs(capNow-tgt)<0.004)capNow=tgt;applyBri()}},500);
 
-// ===== Player =====
-let current=null,raf=0,t0=0,state={},showTimer=null;
-const spd=()=>Math.pow(+$("#spd").value/50,1.3);
-let tAcc=0,lastNow=0;
-function play(th,keepShow){
-  if(!keepShow)stopShow();stopMusic();
-  current=th;state={};tAcc=0;lastNow=performance.now();
-  if(!connected)log("not connected yet — tap Connect");
-  if(!powered){send(CMD.on());powered=true}
-  $("#now").textContent="▶ "+th.name;
+// ===== player =====
+let current=null,gen=null,raf=0,tAcc=0,lastNow=0,curMood=null,showTimer=null,celebrate=null,lastFrame=0;
+const spd=()=>1; // no pace slider (Cam 2026-12-06): every theme runs at its researched, designed tempo
+function play(th,keepShow){if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;tAcc=0;lastNow=performance.now();curMood=moodNow();
+  const MR=moodRecipe(th.r,curMood,th);gen=LL.build(MR,th.x);gen.realtime=MR.m==="ramp";
+  if(!connected)log("not connected yet — tap Connect");if(connected&&!powered){send(CMD.on());setPow(true)}
+  $("#now").textContent="▶ "+th.n+" · "+motionLabel(MR)+(curMood!=="day"?" · "+MOODS[curMood].label:"");
   document.querySelectorAll(".card").forEach(b=>b.classList.toggle("on",b.dataset.id===th.id));
-  store.set("last",th.id);
-  cancelAnimationFrame(raf);
+  if(find(th.id))store.set("last",th.id);showDetail(th);cancelAnimationFrame(raf);wakeSync();
   const loop=()=>{if(current!==th)return;tick();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
-}
-function tick(){ if(!current)return;const now=performance.now();tAcc+=(now-lastNow)/1000*spd();lastNow=now;const c=current.fn(tAcc,state);if(c)frame(...c)}
-setInterval(()=>{if(current&&document.hidden)tick()},50); // keep animating in background
-function stopAnim(){current=null;cancelAnimationFrame(raf);$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"))}
+  if(document.hidden&&store.get("chipHide",true))handOff()} // e.g. My Show advancing while the screen is off
+// New Year's: themes that say "at midnight ... Fireworks" switch to fireworks from 23:59:50 to 00:03
+const nyeNow=()=>{const d=new Date();return(d.getMonth()===11&&d.getDate()===31&&d.getHours()===23&&d.getMinutes()===59&&d.getSeconds()>=50)||(d.getMonth()===0&&d.getDate()===1&&d.getHours()===0&&d.getMinutes()<3)};
+let nyeGen=null;
+function tick(){if(!current)return;const now=performance.now();
+  if(handedOff)return; // the strip's own chip is running the look
+  if(!document.hidden&&now-lastFrame<16)return; // time-based 60 fps cap (120 Hz phones don't double the work)
+  lastFrame=now;const dt=Math.min(120,(now-lastNow)/1000);lastNow=now; // real time even when Chrome throttles a hidden tab to 1 tick/min (v1 capped at 0.25 s = slow motion)
+  if(moodNow()!==curMood){play(current,!!showTimer);return}
+  tAcc+=dt*(gen.realtime?1:spd()*MOODS[curMood].spd);
+  let c;
+  if(celebrate){c=celebrate.g(tAcc-celebrate.t0);if(tAcc-celebrate.t0>celebrate.len){celebrate=null}}
+  else if((current.nye||/at midnight/.test(current.tr||""))&&nyeNow()){nyeGen=nyeGen||LL.build({m:"fireworks",level:1,ov:[]},current.x);c=nyeGen(tAcc)}
+  else c=gen(tAcc);
+  out(moodColor(c,curMood))}
+setInterval(()=>{if(current&&document.hidden)tick()},40);
+// strip-chip tempo per mode (0-100): calm breathes/fades, lively jumps/flashes. Replaces the old pace slider.
+const modeSpeed=m=>m>=0x8b&&m<=0x91?30:(m===0x89||m===0x8a||(m>=0x92&&m<=0x94))?35:m>=0x95?55:50;
+// ===== device-smooth: hand matching looks to the strip's own chip (no radio jitter; keeps going when the phone sleeps) =====
+let handedOff=false;
+function chipMode(th){if(!th||!th.r)return null;const r=th.r,cols=th.x.filter(h=>h.toUpperCase()!=="#000000").map(LL.ledColor);
+  if(["rainbow","progression"].includes(r.m)&&cols.length>=5)return[0x8a,"Fade: 7 colors"];
+  if(r.m==="breathe"&&(r.single||cols.length===1)){const L=LL.toLab(cols[0]),C=Math.hypot(L[1],L[2]);if(C<0.06)return[0x91,"Breathe white"];
+    const h=(Math.atan2(L[2],L[1])*180/Math.PI+360)%360;const H=[[29,0x8b,"Breathe red"],[142,0x8c,"Breathe green"],[264,0x8d,"Breathe blue"],[110,0x8e,"Breathe yellow"],[195,0x8f,"Breathe cyan"],[328,0x90,"Breathe purple"]];
+    let best=null,bd=99;for(const[hh,c,n]of H){const d=Math.min(Math.abs(h-hh),360-Math.abs(h-hh));if(d<bd){bd=d;best=[c,n]}}return bd<=25?best:null}
+  return null}
+function handOff(){const cm=chipMode(current);if(!cm||!connected)return false;handedOff=true;last="";send(CMD.mode(cm[0]));send(CMD.speed(modeSpeed(cm[0])));log("device-smooth: "+cm[1]);return true}
+function takeBack(){if(!handedOff)return;handedOff=false;last="";lastNow=performance.now();log("back to app control")}
+function startCelebrate(){if(!current)return;takeBack();celebrate={g:LL.build({m:"fireworks",gap:0.15,level:1,ov:[]},current.x),t0:tAcc,len:10};log("celebrate: "+current.n)}
+function stopAnim(){current=null;pending=null;celebrate=null;cancelAnimationFrame(raf);$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"));wakeSync()}
+function showDetail(th){const d=$("#detail");d.style.display="block";
+  $("#detailBody").innerHTML=`<div style="font-weight:600;font-size:16px"></div><div class="info"></div><div class="info"></div><div class="bar" style="height:12px">${LL.themeHexes(th.r,th.x).map(h=>`<i style="background:${h}"></i>`).join("")}</div><div class="row" style="margin-top:10px"><button id="celBtn">🎉 Celebrate (10 s)</button><button id="favNow"></button></div>`;
+  const [a,b,c]=$("#detailBody").querySelectorAll("div");a.textContent=th.n;b.textContent=(th.v==="Light Lab"?"Light Lab original":th.v==="Mine"?"Your theme":th.v+(th.lab==="G"?" (designer pick)":""))+" · "+motionLabel(th.r);
+  c.textContent=(th.tr||"")+(th.ref?"  Based on: "+th.ref:"");$("#celBtn").onclick=startCelebrate;const fb=$("#favNow");
+  const cm=chipMode(th);if(cm){const cb=document.createElement("button");cb.textContent="Run on strip chip ("+cm[1]+")";cb.title="Smoothest possible fade, no Bluetooth jitter, keeps going if the phone sleeps (uses the strip's own colors)";cb.onclick=()=>{if(current!==th)play(th);handOff()};fb.parentNode.append(cb)}
+  if(find(th.id)){fb.textContent=favs.has(th.id)?"★ Saved":"☆ Save to favorites";fb.onclick=()=>{toggleFav(th.id);showDetail(th)}}else fb.remove()}
 
-// ===== Favorites + show =====
-let favs=new Set(store.get("favs",[]));
-const saveFavs=()=>store.set("favs",[...favs]);
-function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);saveFavs();render()}
-function startShow(){
-  const list=THEMES.filter(t=>favs.has(t.id));if(!list.length){alert("Add some favorites first (tap ☆).");return}
-  stopShow();let i=0;const shuffle=$("#showShuffle").checked;
-  const next=()=>{const th=shuffle?list[Math.floor(Math.random()*list.length)]:list[i++%list.length];play(th,true);$("#now").textContent="▶ Show: "+th.name};
-  next();showTimer=setInterval(next,+$("#showMin").value*60000);$("#showBtn").textContent="Stop show";log("show started ("+list.length+" themes)");
-}
+// ===== favorites + show =====
+let favs=new Set(store.get("favs",[]));const saveFavs=()=>store.set("favs",[...favs]);
+function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);saveFavs();const f=favs.has(id); // update stars in place (no 300-card rebuild)
+  document.querySelectorAll('.card[data-id="'+CSS.escape(id)+'"] .star').forEach(s=>{s.classList.toggle("fav",f);s.textContent=f?"★":"☆"});renderHome()}
+function startShow(){const list=THEMES.filter(t=>favs.has(t.id));if(!list.length){log("add favorites first (☆)");$("#favEmpty").textContent="Add at least one favorite (tap ☆ on a theme), then start the show.";return}
+  stopShow();let i=0;const sh=$("#showShuffle").checked;
+  const next=()=>{const th=sh?list[Math.floor(Math.random()*list.length)]:list[i++%list.length];play(th,true)};
+  next();showTimer=setInterval(next,+$("#showMin").value*60000);$("#showBtn").textContent="Stop show";log("show: "+list.length+" themes")}
 function stopShow(){if(showTimer){clearInterval(showTimer);showTimer=null;$("#showBtn").textContent="Start show"}}
 
-// ===== Rendering =====
-function card(th){
-  const b=document.createElement("button");b.className="card"+(current===th?" on":"");b.dataset.id=th.id;
-  b.innerHTML=`<div class="nm"></div><small>${th.fx?"animated effect":th.style}</small><div class="bar">${th.hexes.map(h=>`<i style="background:${h}"></i>`).join("")}</div>`;
-  b.querySelector(".nm").textContent=th.name;
-  const s=document.createElement("span");s.className="star"+(favs.has(th.id)?" fav":"");s.textContent=favs.has(th.id)?"★":"☆";
-  s.onclick=e=>{e.stopPropagation();toggleFav(th.id)};b.append(s);
-  b.onclick=()=>play(th);return b;
-}
-function render(){
-  const qv=$("#q").value.trim().toLowerCase();const tl=$("#themeList");tl.innerHTML="";
-  const cats=[...new Set(THEMES.map(t=>t.cat))];
-  for(const c of cats){const items=THEMES.filter(t=>t.cat===c&&(!qv||t.tags.includes(qv)));if(!items.length)continue;
-    const h=document.createElement("div");h.className="catt";h.textContent=c+"  ("+items.length+")";tl.append(h);
-    const g=document.createElement("div");g.className="grid";items.forEach(t=>g.append(card(t)));tl.append(g);}
+// ===== rendering =====
+function card(th){const b=document.createElement("button");b.className="card"+(current===th?" on":"");b.dataset.id=th.id;
+  b.innerHTML=`<div class="nm"></div><small></small><div class="bar">${LL.themeHexes(th.r,th.x).map(h=>`<i style="background:${h}"></i>`).join("")}</div>`;
+  b.querySelector(".nm").textContent=th.n;b.querySelector("small").textContent=(th.v==="Light Lab"?"Original":th.v)+" · "+motionLabel(th.r);
+  const s=document.createElement("span");s.className="star"+(favs.has(th.id)?" fav":"");s.textContent=favs.has(th.id)?"★":"☆";s.setAttribute("role","button");s.setAttribute("aria-label","Favorite "+th.n);
+  s.onclick=e=>{e.stopPropagation();toggleFav(th.id)};b.append(s);b.onclick=()=>play(th);return b}
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const inMonth=(t,i)=>(t.mo||"").split(/[\/,\s-]+/).includes(MON[i%12]);
+// this month, plus next month's themes once we're past the 20th (New Year's shows up in late December)
+const monthThemes=()=>{const d=new Date(),m=d.getMonth(),a=THEMES.filter(t=>inMonth(t,m));return d.getDate()>20?a.concat(THEMES.filter(t=>inMonth(t,m+1)&&!a.includes(t))):a};
+const monthDist=t=>{const m=new Date().getMonth();let best=99;for(let k=0;k<12;k++)if(inMonth(t,m+k)){best=k;break}return best};
+let catSel=store.get("cat","All");
+function renderThemes(){const qv=$("#q").value.trim().toLowerCase(),tl=$("#themeList");tl.innerHTML="";
+  const cats=[...new Set(THEMES.map(t=>t.c))];
+  for(const c of cats){if(catSel!=="All"&&c!==catSel)continue;let items=THEMES.filter(t=>t.c===c&&(!qv||t.tags.includes(qv)));if(!items.length)continue;
+    if(/Holidays|Cultural|Seasons|Patriotic|Causes/.test(c))items=items.map((t,i)=>[t,i]).sort((a,b)=>monthDist(a[0])-monthDist(b[0])||a[1]-b[1]).map(x=>x[0]); // upcoming first
+    const h=document.createElement("div");h.className="catt";h.innerHTML=`<b></b><span></span>`;h.querySelector("b").textContent=c;h.querySelector("span").textContent=items.length;tl.append(h);
+    const g=document.createElement("div");g.className="grid";items.forEach(t=>g.append(card(t)));tl.append(g)}
+  if(!tl.children.length)tl.innerHTML='<p class="note">No themes match. Try another word.</p>'}
+function renderChips(){const cc=$("#catChips");cc.innerHTML="";["All",...new Set(THEMES.map(t=>t.c))].forEach(c=>{const b=document.createElement("button");b.textContent=c;b.className=c===catSel?"on":"";b.onclick=()=>{catSel=c;store.set("cat",c);renderChips();renderThemes()};cc.append(b)})}
+function renderHome(){const ml=$("#monthList");ml.innerHTML="";const mt=monthThemes();$("#monthTitle").textContent="This month"+(new Date().getDate()>20?" & next":"")+": "+new Date().toLocaleString("en-US",{month:"long"})+" ("+mt.length+")";mt.forEach(t=>ml.append(card(t)));
   const fl=$("#favList");fl.innerHTML="";const fv=THEMES.filter(t=>favs.has(t.id));fv.forEach(t=>fl.append(card(t)));$("#favEmpty").hidden=!!fv.length;
-  const sel=$("#schTheme"),prev=store.get("schTheme",sel.value);sel.innerHTML="";
-  [...fv,...THEMES.filter(t=>!favs.has(t.id))].forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=(favs.has(t.id)?"★ ":"")+t.name;sel.append(o)});
-  if(prev)sel.value=prev;
-}
-const TABS=[["themes","Themes"],["favs","★ Favorites & Show"],["color","Colors"],["schedule","Schedule"],["strip","Strip & Music"]];
-function showTab(k){document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("show",t.dataset.tab===k));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));store.set("tab",k)}
+  const sel=$("#schTheme"),prev=store.get("schTheme");sel.innerHTML="";[...fv,...THEMES.filter(t=>!favs.has(t.id))].forEach(t=>{const o=document.createElement("option");o.value=t.id;o.textContent=(favs.has(t.id)?"★ ":"")+t.n;sel.append(o)});if(prev)sel.value=prev}
+function renderAll(){renderHome();renderThemes()}
+const TABS=[["home","For You"],["themes","Themes"],["lab","Lab"],["schedule","Schedule"],["strip","Settings"]];
+function showTab(k){document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("show",t.dataset.tab===k));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));store.set("tab",k);scrollTo(0,0)}
 for(const[k,l]of TABS){const b=document.createElement("button");b.dataset.k=k;b.textContent=l;b.onclick=()=>showTab(k);$("#nav").append(b)}
+function renderMood(){const m=$("#mood");m.innerHTML="";[["auto","Auto"],["day","☀ Day"],["evening","🌆 Evening"],["night","🌙 Night"]].forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l+(k==="auto"?" ("+MOODS[moodNow()].label+")":"");b.className=moodSel===k?"on":"";b.onclick=()=>{moodSel=k;store.set("mood",k);capFastUntil=Date.now()+5000;renderMood();if(current)play(current,!!showTimer)};m.append(b)})}
+setInterval(renderMood,60000);
 
-// ===== Colors tab =====
-["#ff0000","#ff5a00","#ffb000","#ffee00","#40ff00","#00ff80","#00e5ff","#0060ff","#2000ff","#8a00ff","#ff00c8","#ff0060"].forEach(c=>{
-  const b=document.createElement("button");b.style.cssText=`width:36px;height:36px;border-radius:50%;padding:0;background:${c}`;b.onclick=()=>play(T(c,"",[c],"solid"));$("#presets").append(b)});
-[["Candle","#ff8a2a"],["Warm","#ffb46b"],["Soft","#ffd8a8"],["Neutral","#fff0e0"],["Cool","#e8f0ff"],["Daylight","#ffffff"]].forEach(([n,c])=>{
-  const b=document.createElement("button");b.textContent=n;b.style.borderColor=c;b.onclick=()=>play(T(n+" white","",[c],"solid"));$("#whites").append(b)});
-$("#pick").oninput=e=>play(T("Custom color","",[e.target.value],"solid"));
-let customCols=["#ff0080","#00e0ff","#ffd000"];
-function renderCustom(){const w=$("#customCols");w.innerHTML="";customCols.forEach((c,i)=>{const inp=document.createElement("input");inp.type="color";inp.value=c;inp.oninput=e=>customCols[i]=e.target.value;
-  const x=document.createElement("button");x.textContent="×";x.style.padding="4px 8px";x.onclick=()=>{if(customCols.length>1){customCols.splice(i,1);renderCustom()}};w.append(inp,x)})}
-renderCustom();
-$("#addCol").onclick=()=>{if(customCols.length<8){customCols.push("#ffffff");renderCustom()}};
-$("#playCustom").onclick=()=>play(T("My custom","⭐ My Themes",customCols,$("#customStyle").value,{rate:3}));
-$("#saveCustom").onclick=()=>{const name=prompt("Name this theme:","My theme "+(store.get("custom",[]).length+1));if(!name)return;
-  const c={id:"c"+Date.now(),name,colors:[...customCols],style:$("#customStyle").value,o:{rate:3}};const all=store.get("custom",[]);all.push(c);store.set("custom",all);
-  const t=T(c.name,"⭐ My Themes",c.colors,c.style,c.o);t.id=c.id;THEMES.push(t);favs.add(c.id);saveFavs();render();play(t)};
+// ===== Motion Lab =====
+let labCols=store.get("labCols",["#ff2d95","#00e5d4","#ffd200"]);
+function renderLab(){const w=$("#labCols");w.innerHTML="";labCols.forEach((c,i)=>{const inp=document.createElement("input");inp.type="color";inp.value=c;inp.oninput=e=>{labCols[i]=e.target.value;store.set("labCols",labCols)};
+  const x=document.createElement("button");x.textContent="×";x.style.cssText="padding:4px 10px;min-height:32px";x.onclick=()=>{if(labCols.length>1){labCols.splice(i,1);store.set("labCols",labCols);renderLab()}};w.append(inp,x)})}
+const ms=$("#labMotion");Object.entries(MOTION_NAMES).filter(([k])=>!["ramp","spooky","progression","timeline","alphabet","chase"].includes(k)).forEach(([k,l])=>{const o=document.createElement("option");o.value=k;o.textContent=l;ms.append(o)});ms.value=store.get("labMotion","river");
+function labRecipe(){const base=LL.parse("",labCols);const D={hold:2,fade:1.5,step:0.35,per:{river:20,wave:3,seqfade:2.5,breathe:5,rainbow:20,swing:3,pulse:1,call:3,beacon:1.3,charge:4}[ms.value]||5,step:ms.value==="passby"?0.9:0.35,rate:2,level:1};
+  const r=Object.assign(base,D,{m:ms.value,ov:[["ovTw","twinkle"],["ovSnow","snow"],["ovLight","lightning"],["ovSpr","sprinkle"]].filter(([id])=>$("#"+id).checked).map(([,o])=>o)});
+  if(r.m==="pulse")r.double=true;if(r.ov.length)r.orate=2;return r}
+$("#labAdd").onclick=()=>{if(labCols.length<8){labCols.push("#ffffff");store.set("labCols",labCols);renderLab()}};
+$("#labPlay").onclick=()=>{store.set("labMotion",ms.value);play({id:"lab",n:"Motion Lab",v:"Mine",x:[...labCols],r:labRecipe(),tr:""})};
+$("#labSave").onclick=()=>{const nm=document.createElement("input");const name="My theme "+(store.get("custom",[]).length+1);
+  const c={id:"c"+Date.now(),n:name,x:[...labCols],r:labRecipe(),tr:""};const all=store.get("custom",[]);all.push(c);store.set("custom",all);const t=mk(c);THEMES.push(t);favs.add(c.id);saveFavs();renderChips();renderAll();play(t);log("saved "+name+" to favorites")};
+["#ff0000","#ff5a00","#ffb000","#ffee00","#40ff00","#00ff80","#00e5ff","#0060ff","#2000ff","#8a00ff","#ff00c8","#ff0060"].forEach(c=>{const b=document.createElement("button");b.style.cssText=`width:38px;height:38px;border-radius:50%;padding:0;min-height:0;background:${c}`;b.setAttribute("aria-label",c);b.onclick=()=>play({id:"solid",n:"Solid "+c,v:"Mine",x:[c],r:{m:"static",level:1,ov:[]},tr:""});$("#presets").append(b)});
+[["Candle","#ff8a2a"],["Warm","#ffb46b"],["Soft","#ffd8a8"],["Neutral","#fff0e0"],["Cool","#e8f0ff"],["Daylight","#ffffff"]].forEach(([n,c])=>{const b=document.createElement("button");b.textContent=n;b.style.borderColor=c;b.onclick=()=>play({id:"w"+n,n:n+" white",v:"Mine",x:[c],r:{m:"static",level:1,ov:[]},tr:""});$("#whites").append(b)});
+$("#pick").oninput=e=>play({id:"pick",n:"Custom color",v:"Mine",x:[e.target.value],r:{m:"static",level:1,ov:[]},tr:""});
 
-// ===== Strip modes + music =====
+// ===== strip modes, music, calibration =====
 const MODES=[[0x87,"Jump: 3 colors"],[0x88,"Jump: 7 colors"],[0x89,"Fade: 3 colors"],[0x8a,"Fade: 7 colors"],[0x8b,"Breathe red"],[0x8c,"Breathe green"],[0x8d,"Breathe blue"],[0x8e,"Breathe yellow"],[0x8f,"Breathe cyan"],[0x90,"Breathe purple"],[0x91,"Breathe white"],[0x92,"Fade red↔green"],[0x93,"Fade red↔blue"],[0x94,"Fade green↔blue"],[0x95,"Flash: 7 colors"],[0x96,"Flash red"],[0x97,"Flash green"],[0x98,"Flash blue"],[0x99,"Flash yellow"],[0x9a,"Flash cyan"],[0x9b,"Flash purple"],[0x9c,"Flash white"]];
-for(const[code,name]of MODES){const b=document.createElement("button");b.className="card";b.innerHTML=`<div class="nm"></div><small>chip mode 0x${code.toString(16)}</small>`;b.querySelector(".nm").textContent=name;
-  b.onclick=()=>{stopShow();stopAnim();stopMusic();send(CMD.mode(code));send(CMD.speed(+$("#spd").value));$("#now").textContent="▶ Strip mode: "+name;log("strip mode "+name)};$("#modes").append(b)}
+for(const[code,name]of MODES){const b=document.createElement("button");b.className="card";const flash=/^Flash/.test(name),smooth=code===0x8a||/^Breathe/.test(name);
+  b.innerHTML=`<div class="nm"></div><small></small>`;b.querySelector(".nm").textContent=name;b.querySelector("small").textContent=flash?"fast blinking: needs 'Allow fast strobe'":smooth?"smoothest: runs on the strip's chip":"runs on the strip";
+  b.onclick=()=>{if(flash&&!store.get("fast",false)){log("Flash modes blink faster than 3/sec (photosensitivity limit). Turn on 'Allow fast strobe' below to use them.");return}
+    stopShow();stopAnim();stopMusic();last="";if(!powered){send(CMD.on());setPow(true);applyBri(true)}send(CMD.mode(code));send(CMD.speed(modeSpeed(code)));$("#now").textContent="▶ Strip mode: "+name;log("strip mode "+name)};$("#modes").append(b)}
 let audio=null;
 function stopMusic(){if(audio){audio.stop();audio=null;$("#music").textContent="Start music sync"}}
-async function startMusic(){
-  stopShow();stopAnim();
+async function startMusic(){stopShow();stopAnim();
   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);
-  const buf=new Uint8Array(an.frequencyBinCount);let avg=0,hue=Math.random(),run=true,lvl=0;
-  const loop=()=>{if(!run)return;an.getByteFrequencyData(buf);
-    let bass=0;for(let i=1;i<12;i++)bass+=buf[i];bass/=11*255;let mid=0;for(let i=12;i<120;i++)mid+=buf[i];mid/=108*255;
-    const s=+$("#sens").value/50;avg=avg*.95+bass*.05;if(bass>avg*1.25+.04/s)hue+=.13;hue+=mid*.01*s;
-    lvl=Math.max(lvl*.85,Math.min(1,.06+bass*1.6*s));frame(...hsv(hue,1,lvl));setTimeout(loop,30)};loop();
-  audio={stop(){run=false;stream.getTracks().forEach(t=>t.stop());ac.close()}};$("#music").textContent="Stop music sync";$("#now").textContent="▶ Music sync";log("music sync on")}
+  const buf=new Uint8Array(an.frequencyBinCount);let avg=0,h=Math.random(),run=true,lvl=0;const pal=(current?current.x:["#ff00c8","#00e5ff","#ffe600"]).map(LL.ledColor);let pi=0;
+  const loop=()=>{if(!run)return;an.getByteFrequencyData(buf);let bass=0;for(let i=1;i<12;i++)bass+=buf[i];bass/=11*255;
+    const s=+$("#sens").value/50;avg=avg*.95+bass*.05;if(bass>avg*1.3+.04/s)pi++;lvl=Math.max(lvl*.86,Math.min(1,.06+bass*1.6*s));
+    out(moodColor(LL.scale(pal[pi%pal.length],lvl),moodNow()));setTimeout(loop,30)};loop();
+  audio={stop(){run=false;stream.getTracks().forEach(t=>t.stop());ac.close();setTimeout(wakeSync)}};wakeSync();$("#music").textContent="Stop music sync";$("#now").textContent="▶ Music sync";log("music sync on")}
 $("#music").onclick=()=>audio?stopMusic():startMusic().catch(e=>log("mic: "+e.message));
+["wbR","wbG","wbB"].forEach((k,i)=>{$("#"+k).value=Math.round(prof.gain[i]*100);$("#"+k).oninput=e=>{const g=prof.gain.slice();g[i]=+e.target.value/100;store.set(k,+e.target.value);saveProf(Object.assign({},prof,{gain:g,src:"sliders"}))}});
+$("#wbTest").onclick=()=>{stopShow();stopAnim();last="";out([1,1,1]);$("#now").textContent="Calibration white"};
+$("#wbReset").onclick=()=>{saveProf(LL.DEFAULT_PROFILE);["wbR","wbG","wbB"].forEach(k=>store.set(k,$("#"+k).value));$("#calSum").textContent=calSummary()};
+$("#fastStrobe").checked=store.get("fast",false);$("#fastStrobe").onchange=e=>{store.set("fast",e.target.checked);THEMES.forEach(t=>t.r.fast=e.target.checked);if(current)play(current)};
+THEMES.forEach(t=>t.r.fast=store.get("fast",false));
+$("#chipHide").checked=store.get("chipHide",true);$("#chipHide").onchange=e=>store.set("chipHide",e.target.checked);
 
-// ===== Dock =====
-$("#connect").onclick=()=>connect(false);
-$("#retry").onclick=()=>connect(false);
-$("#scanAll").onclick=()=>connect(true);
-$("#helpClose").onclick=()=>$("#help").hidden=true;
-$("#pwr").onclick=()=>{if(powered){stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;$("#now").textContent="Off"}else{send(CMD.on());powered=true;const l=THEMES.find(t=>t.id===store.get("last"));if(l)play(l)}};
-let bt;$("#bri").oninput=e=>{clearTimeout(bt);bt=setTimeout(()=>{send(CMD.bri(+e.target.value));store.set("bri",+e.target.value)},50)};
-$("#spd").onchange=e=>{store.set("spd",+e.target.value);if(!current)send(CMD.speed(+e.target.value))};
-$("#q").oninput=render;
+// ===== "Match my strip" calibration wizard (<= 10 taps, ~60-90 s) =====
+// 1) channel order: raw slot 1 then slot 2 lit at full; Cam taps the color he sees (slot 3 is the one left).
+// 2) white: 5 candidate gain sets cycle on the strip (A-E, 1.5 s each); Cam taps the most neutral (paper) white.
+// 3) A/B matches against this screen: orange (green gain, 2 rounds), violet (blue gain), dim brown (gamma).
+// Raw bytes are sent for step 1 (no profile), later steps go through a trial profile. Saved to ll_profile.
+const calSummary=()=>`Now: order ${prof.order}, gain ${prof.gain.map(g=>Math.round(g*100)).join("/")}, gamma ${prof.gamma.map(g=>g.toFixed(2)).join("/")} (${prof.src==="calibrated"?"calibrated":prof.src==="sliders"?"hand-tuned":"default for typical strips"})`;
+let cal=null;
+function calStop(){if(cal&&cal.timer)clearInterval(cal.timer);cal=null;$("#calBox").hidden=true;last="";applyBri(true)}
+function calShow(step,q,refHex,btns){$("#calBox").hidden=false;$("#calStep").textContent=step;$("#calQ").textContent=q;
+  const r=$("#calRef");r.style.display=refHex?"block":"none";if(refHex){r.style.background=refHex;r.style.boxShadow=`0 0 30px ${refHex}`}
+  $("#calAB").style.display="none";const b=$("#calBtns");b.innerHTML="";for(const[l,f,cls]of btns){const e=document.createElement("button");e.textContent=l;if(cls)e.className=cls;e.onclick=f;b.append(e)}}
+function calCycle(frames,ms,label){if(cal.timer)clearInterval(cal.timer);let i=0;const go=()=>{const f=frames[i%frames.length];last="";f.raw?sendRaw(f.raw):out(f.lin,f.prof);if(label){$("#calAB").style.display="block";$("#calAB").textContent="Strip now: "+f.tag}cal.on=i%frames.length;i++};go();cal.timer=setInterval(go,ms)}
+const WHITES=[["A",[1,0.70,0.94]],["B",[1,0.62,0.84]],["C",[1,0.78,1]],["D",[0.9,0.70,1]],["E",[1,0.66,0.76]]];
+function calStart(){if(!connected){$("#calSum").textContent="Connect to the strip first, then tap Start.";return}
+  stopShow();stopAnim();stopMusic();cal={order:[],p:Object.assign({},prof,{order:"RGB",gamma:[1,1,1]}),taps:0,t0:Date.now()};send(CMD.bri(80));calOrder(0)}
+function calOrder(slot){const left=["R","G","B"].filter(c=>!cal.order.includes(c)),names={R:"Red",G:"Green",B:"Blue"};
+  if(left.length===1){cal.order.push(left[0]);cal.p.order=cal.order.join("");return calWhite()}
+  const raw=[0,0,0];raw[slot]=255;if(cal.timer)clearInterval(cal.timer);last="";sendRaw(raw);
+  calShow(`Step 1 of 4: wiring (${slot+1}/2)`,"What color is the strip showing right now?",null,left.map(c=>[names[c],()=>{cal.taps++;cal.order.push(c);calOrder(slot+1)}]).concat([["Cancel",calStop]]))}
+function calWhite(){calShow("Step 2 of 4: white","The strip steps through 5 whites (A to E). Tap the letter that looks most like plain white paper (no green, pink or blue tint).",null,
+  WHITES.map(([l,g])=>[l,()=>{cal.taps++;cal.p.gain=g.slice();calGain(1,0,0.15)}]).concat([["Cancel",calStop]]));
+  calCycle(WHITES.map(([l,g])=>({lin:[1,1,1],prof:LL.normProfile(Object.assign({},cal.p,{gain:g})),tag:l})),1500,true)}
+// A/B on one channel's gain against an on-screen reference color: A = gain x(1-d), B = gain x(1+d)
+function calGain(ch,round,d){const ref=ch===1?"#FF8000":"#9A30FF",lin=LL.hexLin(ref),mk=k=>{const g=cal.p.gain.slice();g[ch]=Math.max(0.2,Math.min(1,g[ch]*k));return LL.normProfile(Object.assign({},cal.p,{gain:g}))};
+  const A=mk(1-d),B=mk(1+d),pickP=P=>{cal.taps++;cal.p=Object.assign({},cal.p,{gain:P.gain});
+    if(ch===1&&round===0)return calGain(1,1,d/2);if(ch===1)return calGain(2,0,0.15);return calGamma()};
+  calShow(`Step ${ch===1?3:3} of 4: ${ch===1?"orange":"violet"} match${ch===1?" ("+(round+1)+"/2)":""}`,`The strip switches between A and B. Which one looks more like this ${ch===1?"orange":"violet"} on the screen?`,ref,
+    [["A",()=>pickP(A)],["B",()=>pickP(B)],["Same",()=>pickP(LL.normProfile(cal.p))]]);
+  calCycle([{lin,prof:A,tag:"A"},{lin,prof:B,tag:"B"}],1500,true)}
+function calGamma(){const ref="#8A4A1E",lin=LL.hexLin(ref),mk=g=>LL.normProfile(Object.assign({},cal.p,{gamma:[g,g,g]}));const A=mk(0.85),B=mk(1.18);
+  const pickP=P=>{cal.taps++;cal.p=Object.assign({},cal.p,{gamma:P.gamma});calDone()};
+  calShow("Step 4 of 4: dim colors","Which one looks more like this dim brown on the screen (A or B)?",ref,[["A",()=>pickP(A)],["B",()=>pickP(B)],["Same",()=>pickP(LL.normProfile(cal.p))]]);
+  calCycle([{lin,prof:A,tag:"A"},{lin,prof:B,tag:"B"}],1500,true)}
+function calDone(){if(cal.timer)clearInterval(cal.timer);const p=LL.normProfile(Object.assign({},cal.p,{src:"calibrated",at:new Date().toISOString().slice(0,10)}));
+  calShow("Done","Saved. The strip now shows this orange through your new profile. Tap Save to keep it, or Undo.","#FF8000",[["Save",()=>{saveProf(p);log("profile saved: "+p.order+" "+p.gain.map(g=>Math.round(g*100)).join("/"));calStop();$("#calSum").textContent=calSummary()},"primary"],["Undo",()=>{calStop();$("#calSum").textContent=calSummary()}]]);
+  last="";out(LL.hexLin("#FF8000"),p);log("calibration: "+cal.taps+" taps, "+Math.round((Date.now()-cal.t0)/1000)+" s")}
+$("#calStart").onclick=calStart;$("#calSum").textContent=calSummary();
+
+// ===== dock =====
+$("#connect").onclick=()=>connect(false);$("#retry").onclick=()=>connect(false);$("#scanAll").onclick=()=>connect(true);$("#helpClose").onclick=()=>$("#help").hidden=true;
+$("#pwr").onclick=()=>{if(!connected){log("not connected: tap Connect first");checkLink("power tap")}
+  if(powered){stopShow();stopAnim();stopMusic();pending=null;send(CMD.off());setPow(false);$("#now").textContent="Off"}else{send(CMD.on());setPow(true);last="";applyBri(true);const l=find(store.get("last"));if(l)play(l)}};
+let bt,bLast=0;$("#bri").oninput=e=>{const now=Date.now();if(now-bLast>=80){bLast=now;applyBri()}clearTimeout(bt);bt=setTimeout(()=>{applyBri();store.set("bri",+e.target.value)},60)};
+// OLED battery saver: black screen while the wake lock keeps the page (and the lights) running
+$("#dimBtn").onclick=()=>{$("#dimmer").classList.add("on");wake()};$("#dimmer").onclick=()=>$("#dimmer").classList.remove("on");
+$("#q").oninput=()=>{if($("#q").value&&catSel!=="All"){catSel="All";renderChips()}renderThemes()};
 $("#showBtn").onclick=()=>showTimer?stopShow():startShow();
-$("#bri").value=store.get("bri",100);$("#spd").value=store.get("spd",50);
+$("#bri").value=store.get("bri",100);
 
-// ===== Schedule =====
-const SCH=["schOn","schOff","schHoliday"];SCH.forEach(k=>{$("#"+k).checked=store.get(k,false);$("#"+k).onchange=e=>store.set(k,e.target.checked)});
+// ===== schedule + sleep =====
+["schOn","schOff","schHoliday","schSun"].forEach(k=>{$("#"+k).checked=store.get(k,false);$("#"+k).onchange=e=>{store.set(k,e.target.checked);wakeSync();showSun()}});
 ["schOnT","schOffT"].forEach(k=>{$("#"+k).value=store.get(k,$("#"+k).value);$("#"+k).onchange=e=>store.set(k,e.target.value)});
 $("#schTheme").onchange=e=>store.set("schTheme",e.target.value);
-function todaysTheme(){const d=new Date(),m=d.getMonth()+1,day=d.getDate(),f=n=>THEMES.find(t=>t.name===n);
-  if(m===12)return f(day<=26?"Christmas Classic":"New Year's Eve");if(m===1&&day===1)return f("New Year's Eve");
-  if(m===2&&day<=14)return f("Valentine's Day");if(m===3&&day===17)return f("St. Patrick's Day");if(m===5&&day===5)return f("Cinco de Mayo");
-  if(m===6)return f("Pride");if(m===7&&day<=4)return f("Fourth of July");if(m===10)return f("Halloween");if(m===11&&day<=2)return f("Día de los Muertos");
-  if(m===11&&day===11)return f("Veterans Day");if(m===11)return f("Thanksgiving");
-  if(d.getDay()===6&&m>=9&&m<=12)return f("Longhorns Gameday");return null}
-let lastFire="";
-setInterval(()=>{const d=new Date(),hm=d.toTimeString().slice(0,5),key=d.toDateString()+hm;if(key===lastFire)return;
-  if(store.get("schOn",false)&&hm===store.get("schOnT","18:00")){lastFire=key;const th=(store.get("schHoliday",false)&&todaysTheme())||THEMES.find(t=>t.id===store.get("schTheme"))||THEMES[0];send(CMD.on());powered=true;play(th);log("schedule: on → "+th.name)}
-  if(store.get("schOff",false)&&hm===store.get("schOffT","23:30")){lastFire=key;stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;log("schedule: off")}
-},5000);
-let sleepAt=0;$("#sleepBtn").onclick=()=>{sleepAt=Date.now()+ +$("#sleepMin").value*60000;log("sleep timer set")};
-setInterval(()=>{if(!sleepAt)return;const left=sleepAt-Date.now();$("#sleepLeft").textContent=left>0?Math.ceil(left/60000)+" min left":"";
-  if(left<=0){sleepAt=0;stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;log("sleep timer: off")}},2000);
+function autopilot(){const mt=monthThemes();return mt.find(t=>favs.has(t.id))||mt[0]}
+const at=hm=>{const d=new Date(),[h,m]=hm.split(":").map(Number);d.setHours(h,m,0,0);return d};
+const onTime=()=>store.get("schSun",false)?sunTimes().set:at(store.get("schOnT","18:00"));
+function showSun(){const {rise,set}=sunTimes(),f=d=>d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});$("#sunNote").textContent=`Runs while Light Lab is open (it keeps the screen awake while something is playing or scheduled). Today: sunrise ${f(rise)}, sunset ${f(set)}${store.get("geo")?" (your location)":" (estimated from your time zone)"}. Mood "Auto": Evening 20 min before sunset, Night at 10 PM, Day at sunrise.`}
+// crossing detection: fires even if Chrome throttles this timer to once a minute in the background
+let lastChk=Date.now();
+setInterval(()=>{const now=Date.now(),crossed=d=>+d>lastChk&&+d<=now;
+  if(store.get("schOn",false)&&crossed(onTime())){const th=(store.get("schHoliday",false)&&autopilot())||find(store.get("schTheme"))||THEMES[0];send(CMD.on());setPow(true);applyBri(true);play(th);log("schedule on → "+th.n)}
+  if(store.get("schOff",false)&&crossed(at(store.get("schOffT","23:30")))){stopShow();stopAnim();stopMusic();send(CMD.off());setPow(false);log("schedule off")}
+  lastChk=now},5000);
+let sleepAt=0,sleepLen=0;
+$("#sleepBtn").onclick=()=>{sleepLen=+$("#sleepMin").value*60000;sleepAt=Date.now()+sleepLen;sleepF=1;log("sleep timer set");wakeSync()};
+setInterval(()=>{if(!sleepAt)return;const left=sleepAt-Date.now(),win=Math.min(sleepLen,300000);$("#sleepLeft").textContent=left>0?Math.ceil(left/60000)+" min left":"";
+  if(left>0&&left<win){sleepF=Math.pow(left/win,2.2);applyBri()} // perceptually even fade over the last 5 min
+  if(left<=0){sleepAt=0;stopShow();stopAnim();stopMusic();send(CMD.off());setPow(false);sleepF=1;applyBri(true);log("sleep timer: off");wakeSync()}},2000);
 
-// ===== Startup =====
+// ===== start =====
 if(!navigator.bluetooth)$("#nobt").hidden=false;
-let wl=null;async function wake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
-document.addEventListener("click",wake);document.addEventListener("visibilitychange",()=>{if(!document.hidden)wake()});
-render();showTab(store.get("tab","themes"));autoReconnect();
+// Screen wake lock only while something needs the page running (playing, show, music, sleep timer, schedule)
+let wl=null;const wakeWanted=()=>!!(current||showTimer||audio||sleepAt||store.get("schOn",false)||store.get("schOff",false));
+async function wake(){try{if(navigator.wakeLock&&!wl&&!document.hidden){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
+function wakeSync(){if(wakeWanted())wake();else if(wl){wl.release().catch(()=>{});wl=null}}
+document.addEventListener("click",()=>{if(wakeWanted())wake()});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(store.get("chipHide",true)&&current&&!celebrate)handOff();return} // Chrome throttles hidden tabs to ~1 tick/s, then 1/min
+  takeBack();wakeSync();last="";if(kick)kick();checkLink("back on screen")});
+$("#useLoc").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{store.set("geo",[+p.coords.latitude.toFixed(2),+p.coords.longitude.toFixed(2)]);showSun();renderMood();log("location saved for sunset")},e=>log("location: "+e.message)):log("no location on this browser");
+showSun();
+renderMood();renderChips();renderLab();renderAll();showTab(store.get("tab","home"));autoReconnect();
+if(store.get("want",false)&&!navigator.bluetooth?.getDevices)setStatus("Tap Connect to relink your strip (one tap)");
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+window.__LL={get prof(){return prof},saveProf,calStart,out,THEMES,play,moodNow,moodRecipe,find,sunTimes,applyBri,moodColor,startCelebrate,chipMode,handOff,takeBack,get capNow(){return capNow}};
+}
 </script>
 </body>
 </html>
