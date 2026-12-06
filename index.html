@@ -194,7 +194,7 @@ const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem("ll_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ll_"+k,JSON.stringify(v))}catch(e){}}};
 const log=m=>{const l=$("#log");l.textContent=(new Date().toLocaleTimeString()+"  "+m+"\n"+l.textContent).slice(0,6000)};
 const setStatus=(t,ok)=>{$("#status").textContent=t;$("#status").classList.toggle("ok",!!ok)};
-let dev=null,chr=null,pending=null,connected=false,powered=true,want=false,last="",attaching=false;
+let dev=null,chr=null,pending=null,connected=false,powered=(()=>{try{return JSON.parse(localStorage.getItem("ll_powered")??"true")!==false}catch(e){return true}})(),want=false,last="",attaching=false;
 // ===== Bluetooth link (rewritten 2026-12-06 after Cam: "everything's on a huge delay", "says connected but it isn't") =====
 // ROOT CAUSE (MEASURED in code + RESEARCHED): the old pump sent a frame every 15 ms with writeValueWithoutResponse.
 // On Android that promise resolves when the bytes enter the phone's outgoing queue, not when the strip receives them
@@ -208,7 +208,7 @@ let linkGen=0,busyGen=-1,ackMode=true,canRead=false,lastWriteAt=0,lastOkAt=0,fai
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // The strip's own chip calls itself "ELK-BLEDOM" (fixed in its firmware); Light Lab shows Cam's name for it instead.
 const nick=()=>store.get("stripName","Halo")||"Halo";let hwName=null; // hwName: the chip's writable name characteristic, if it has one
-function setPow(v){powered=v;if(!v){swHex="";const sw=$("#swatch");if(sw){sw.style.background="#000";sw.style.boxShadow="none"}}const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
+function setPow(v){powered=v;store.set("powered",v);if(!v){swHex="";const sw=$("#swatch");if(sw){sw.style.background="#000";sw.style.boxShadow="none"}}const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
 const cmdKey=b=>b==="READ"?"probe":b[2]===4?"pwr":b[2]===1?"bri":b[2]===3?"mode":b[2]===2?"spd":b[2]===5?"rgb":b.join(",");
 function send(b){const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
   cmdQ.delete(k);cmdQ.set(k,b);pump()}
@@ -572,6 +572,7 @@ setInterval(()=>{if(!sleepAt)return;const left=sleepAt-Date.now(),win=Math.min(s
 
 // ===== start =====
 if(!navigator.bluetooth)$("#nobt").hidden=false;
+setPow(powered); // show the remembered On/Off state on the button from the first frame
 // Screen wake lock only while something needs the page running (playing, show, music, sleep timer, schedule)
 let wl=null;const wakeWanted=()=>!!(current||showTimer||audio||sleepAt||store.get("schOn",false)||store.get("schOff",false));
 async function wake(){try{if(navigator.wakeLock&&!wl&&!document.hidden){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
