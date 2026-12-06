@@ -49,19 +49,34 @@
   .dock{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,18,.96);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:6}
   .dock input{flex:1}
   .note{font-size:12px;color:var(--dim)}
+  #hint{font-size:12px;color:#ffb86b;margin-top:2px}
+  .helpbox{border-color:#ffb86b}
+  .helpbox ol{margin:0 0 12px;padding-left:20px}
+  .helpbox li{margin-bottom:6px}
 </style>
 </head>
 <body>
 <header>
   <div class="hrow">
     <div id="swatch"></div>
-    <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="now"></div></div>
+    <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="hint">Close Lotus Lantern first: the strip talks to one app at a time.</div><div id="now"></div></div>
     <button id="connect" class="primary">Connect</button>
   </div>
   <nav id="nav"></nav>
 </header>
 <main>
   <p id="nobt" class="warn" hidden>This browser can't use Bluetooth. Open this page in Chrome on Android or a Mac.</p>
+
+  <section id="help" class="helpbox" hidden>
+    <h2>Can't find your strip?</h2>
+    <ol>
+      <li><b>Close Lotus Lantern</b> and any other light app: open Recents (the ||| button) and swipe it away. The strip only talks to one app at a time, and while another app holds it, it's invisible to everyone else.</li>
+      <li>Make sure the strip has power (if its remote can turn it on, it's powered).</li>
+      <li>Stand within about 30 feet of the strip.</li>
+    </ol>
+    <div class="row"><button id="retry" class="primary">Scan again</button><button id="scanAll">Show every nearby device</button><button id="helpClose">Hide</button></div>
+    <p class="note" id="helpWhy"></p>
+  </section>
 
   <div class="tab" data-tab="themes">
     <input id="q" type="search" placeholder="Search themes: christmas, longhorns, ocean…">
@@ -153,42 +168,71 @@ function frame(r,g,b){r=cl(r);g=cl(g);b=cl(b);
   const c=`rgb(${r},${g},${b})`;$("#swatch").style.background=c;$("#swatch").style.boxShadow=`0 0 28px ${c}`;
   pending=CMD.rgb(r,g,b);pump();}
 
+const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
+// Turn browser Bluetooth errors into plain English for the help panel
+function explain(e){
+  const m=(e&&e.message)||String(e),n=e&&e.name;
+  if(n==="NotFoundError")return "No strip showed up in the scan. Almost always this means Lotus Lantern (or another app or phone) is still connected to it.";
+  if(/busy|didn't answer|no longer in range|out of range/i.test(m))return "The strip didn't answer. Another app is probably still connected to it, or it's out of range.";
+  if(n==="NetworkError")return "Couldn't open a connection. Another app is probably still connected to the strip.";
+  if(/control channel/i.test(m))return "That device isn't a Lotus Lantern / ELK-BLEDOM strip. Pick a different one.";
+  if(n==="SecurityError"||n==="NotAllowedError")return "Chrome isn't allowed to use Bluetooth. Check Settings → Apps → Chrome → Permissions → Nearby devices.";
+  return m;
+}
+function showHelp(why){$("#help").hidden=false;$("#helpWhy").textContent=why||"";$("#help").scrollIntoView({behavior:"smooth",block:"start"})}
+function setConnectedUI(on){$("#hint").hidden=on;if(on)$("#help").hidden=true;store.set("everConnected",store.get("everConnected",false)||on)}
+
+let listening=null;
 async function attach(d){
   dev=d;
-  dev.addEventListener("gattserverdisconnected",onDisc);
+  if(listening!==d){d.addEventListener("gattserverdisconnected",onDisc);listening=d} // one listener per strip (retries used to stack them)
   status("Connecting to "+(dev.name||"strip")+"…");
-  const server=await dev.gatt.connect();
+  let server;
+  try{server=await withTimeout(dev.gatt.connect(),15000,"strip didn't answer (busy)")}
+  catch(e){try{dev.gatt.disconnect()}catch(_){}throw e}
   chr=null;
   for(const s of SERVICES){try{chr=await (await server.getPrimaryService(s.svc)).getCharacteristic(s.chr);break}catch(e){}}
-  if(!chr) throw new Error("control channel not found");
+  if(!chr){try{dev.gatt.disconnect()}catch(_){}throw new Error("control channel not found")}
   if(/^MELK|^MODELX/i.test(dev.name||"")){await chr.writeValue(new Uint8Array([0x7e,0x07,0x83]));await new Promise(r=>setTimeout(r,1000));await chr.writeValue(new Uint8Array([0x7e,0x04,0x04]));}
   connected=true;wantConnected=true;status("Connected: "+(dev.name||"strip"));log("connected "+(dev.name||"")+" "+dev.id);
   send(CMD.on());powered=true;send(CMD.bri(+$("#bri").value));
-  $("#connect").textContent="Connected";
+  $("#connect").textContent="Connected";setConnectedUI(true);
 }
-async function connect(){
+// Names Lotus Lantern-family controllers advertise. FFF0 catches renamed ones.
+const FILTERS=[{namePrefix:"ELK"},{namePrefix:"BLEDOM"},{namePrefix:"MELK"},{namePrefix:"LEDBLE"},{namePrefix:"LED"},{namePrefix:"XSL"},{namePrefix:"MODELX"},{services:[0xfff0]}];
+async function connect(all){
   if(!navigator.bluetooth){$("#nobt").hidden=false;return}
+  if(connected)return;
   try{
-    status("Pick your strip (BLEDOM)…");
-    const d=await navigator.bluetooth.requestDevice({
-      filters:[{namePrefix:"BLEDOM"},{namePrefix:"ELK"},{namePrefix:"MELK"},{namePrefix:"LEDBLE"},{namePrefix:"LED"},{namePrefix:"XSL"},{services:[0xfff0]}],
-      optionalServices:SERVICES.map(s=>s.svc)});
+    status(all?"Pick your strip from everything nearby…":"Pick your strip (ELK-BLEDOM)…");
+    const d=await navigator.bluetooth.requestDevice(all
+      ?{acceptAllDevices:true,optionalServices:SERVICES.map(s=>s.svc)}
+      :{filters:FILTERS,optionalServices:SERVICES.map(s=>s.svc)});
     await attach(d);
-  }catch(e){status("Not connected");log("connect: "+e.message)}
+  }catch(e){status("Not connected");log("connect: "+(e.name||"")+" "+e.message);showHelp(explain(e))}
 }
 async function onDisc(){
-  connected=false;chr=null;$("#connect").textContent="Connect";
+  if(!connected&&!chr)return; // already handling this drop
+  connected=false;chr=null;$("#connect").textContent="Connect";setConnectedUI(false);
   if(!wantConnected){status("Disconnected");return}
   status("Signal lost, reconnecting…");log("disconnected, retrying");
   for(let i=0;i<20&&wantConnected&&!connected;i++){
     await new Promise(r=>setTimeout(r,Math.min(1000*(i+1),8000)));
     try{await attach(dev);return}catch(e){log("retry "+(i+1)+": "+e.message)}
   }
-  status("Disconnected — tap Connect");
+  status("Disconnected — tap Connect");showHelp("Lost the strip and couldn't get it back. If Lotus Lantern was opened, close it, then tap Scan again.");
 }
 async function autoReconnect(){ // reuse a strip this browser already paired with
   try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();
-    if(ds.length){log("found saved strip "+(ds[0].name||""));await attach(ds[0]);}}catch(e){log("auto-reconnect: "+e.message)}
+    if(!ds.length)return;const d=ds[0];log("found saved strip "+(d.name||""));
+    if(d.watchAdvertisements){ // only connect once the strip is actually advertising (free, not held by another app)
+      const seen=new Promise(r=>d.addEventListener("advertisementreceived",r,{once:true}));
+      await d.watchAdvertisements();
+      await withTimeout(seen,8000,"strip didn't answer (busy)");
+      try{d.unwatchAdvertisements?.()}catch(_){}
+    }
+    await attach(d);
+  }catch(e){log("auto-reconnect: "+e.message);status("Not connected — tap Connect")}
 }
 
 // ===== Animation engine =====
@@ -428,7 +472,10 @@ async function startMusic(){
 $("#music").onclick=()=>audio?stopMusic():startMusic().catch(e=>log("mic: "+e.message));
 
 // ===== Dock =====
-$("#connect").onclick=connect;
+$("#connect").onclick=()=>connect(false);
+$("#retry").onclick=()=>connect(false);
+$("#scanAll").onclick=()=>connect(true);
+$("#helpClose").onclick=()=>$("#help").hidden=true;
 $("#pwr").onclick=()=>{if(powered){stopShow();stopAnim();stopMusic();send(CMD.off());powered=false;$("#now").textContent="Off"}else{send(CMD.on());powered=true;const l=THEMES.find(t=>t.id===store.get("last"));if(l)play(l)}};
 let bt;$("#bri").oninput=e=>{clearTimeout(bt);bt=setTimeout(()=>{send(CMD.bri(+e.target.value));store.set("bri",+e.target.value)},50)};
 $("#spd").onchange=e=>{store.set("spd",+e.target.value);if(!current)send(CMD.speed(+e.target.value))};
