@@ -818,26 +818,64 @@ const LL = (() => {
   const DEFAULT_PROFILE = { v: 1, order: "RGB", gain: [1, 0.7, 0.94], gamma: [1, 1, 1], src: "default" };
   const CH = { R: 0, G: 1, B: 2 };
   const validOrder = o => typeof o === "string" && o.length === 3 && [...o].sort().join("") === "BGR";
+  // Match my strip, round 3 (Cam 2026-12-10: "neither of them really look like the color on my phone screen"): one gain +
+  // one gamma per channel can't hold white, orange, violet AND a dim brown at once (changing gamma to fix the brown moved
+  // the matched orange and white: MEASURED orange green 29 -> 23). So each channel also gets a tone curve through the
+  // points he matched by eye: pts[c] = [[x, m], ...], x = that channel's linear level in a matched color (0 < x < 1),
+  // m = multiplier on gain*x there; between points m is interpolated in log-log, it is 1 at full (x = 1, so white stays),
+  // and constant below the lowest point. Each match pins its own levels only. No pts = byte-identical to before.
+  const MAXSLOPE = 1.0; // the curve must never fall: brighter input never gives a darker LED (was 0.8: an extra cap of mine that
+  // stopped "More pink" at red 203 of 255 on Cam's violet, MEASURED 2026-12-10 16:46)
+  // Hue fixes (round 4, Cam: "it maxes out on how much pink I can add and it's not the right color still"): per-channel curves
+  // can never LOWER blue in violet without lowering it in white (both are full blue), so a matched hue also gets a local
+  // correction loc = [{at: its chromaticity (max channel = 1), m: per-channel multiplier}], applied with a weight that falls
+  // off with chromaticity distance (gaussian, sigma 0.2): white, orange, red etc. are far from violet and get ~0 of it.
+  const SIG2 = 0.08;
+  const locMult = (p, lin) => { if (!p.loc) return null; const mx = Math.max(lin[0], lin[1], lin[2]); if (!(mx > 0)) return null;
+    const n = lin.map(v => Math.max(0, v) / mx), lg = [0, 0, 0];
+    for (const L of p.loc) { const dd = (n[0] - L.at[0]) ** 2 + (n[1] - L.at[1]) ** 2 + (n[2] - L.at[2]) ** 2;
+      // a fix matched on a DIM color (lv < 1, e.g. the brown) holds at its level and below, and fades out above it
+      // (sigma 0.3 in log level), so the bright orange of the same hue keeps its own match. MEASURED need: the brown shares orange's hue.
+      const lr = L.lv && mx > L.lv ? Math.log(mx / L.lv) : 0, w = Math.exp(-dd / SIG2 - lr * lr / 0.18); if (w < 1e-4) continue;
+      for (let c = 0; c < 3; c++) lg[c] += w * Math.log(L.m[c]); }
+    return lg.map(Math.exp); };
+  const normPts = pts => [0, 1, 2].map(c => {
+    let a = (Array.isArray(pts) && Array.isArray(pts[c]) ? pts[c] : []).map(k => [+k[0], +k[1]]).filter(k => isFinite(k[0]) && isFinite(k[1]) && k[0] > 1e-4 && k[0] < 0.999 && k[1] > 0);
+    a.sort((x, y) => x[0] - y[0]); a = a.map(k => [k[0], Math.min(10, Math.max(0.1, k[1]))]);
+    for (let i = a.length - 1; i >= 0; i--) { const nx = i === a.length - 1 ? [1, 1] : a[i + 1], lim = Math.exp(Math.log(nx[1]) + MAXSLOPE * (Math.log(nx[0]) - Math.log(a[i][0]))); if (a[i][1] > lim) a[i][1] = lim; }
+    return a; });
+  const curveM = (k, x) => { if (!k || !k.length || !(x > 0)) return 1; if (x <= k[0][0]) return k[0][1]; if (x >= 1) return 1;
+    for (let i = 0; i < k.length; i++) { const a = k[i], b = i + 1 < k.length ? k[i + 1] : [1, 1];
+      if (x <= b[0]) { const t = (Math.log(x) - Math.log(a[0])) / (Math.log(b[0]) - Math.log(a[0])); return Math.exp(Math.log(a[1]) * (1 - t) + Math.log(b[1]) * t); } } return 1; };
   const normProfile = p => {
     const d = DEFAULT_PROFILE, q = Object.assign({}, d, p || {});
     if (!validOrder(q.order)) q.order = d.order;
-    q.gain = [0, 1, 2].map(i => { const v = +(q.gain || [])[i]; return isFinite(v) && v > 0 ? Math.min(1, Math.max(0.2, v)) : d.gain[i]; });
-    q.gamma = [0, 1, 2].map(i => { const v = +(q.gamma || [])[i]; return isFinite(v) && v > 0 ? Math.min(1.6, Math.max(0.6, v)) : 1; });
+    q.gain = [0, 1, 2].map(i => { const v = +(q.gain || [])[i]; return isFinite(v) && v > 0 ? Math.min(1, Math.max(0.1, v)) : d.gain[i]; });
+    q.gamma = [0, 1, 2].map(i => { const v = +(q.gamma || [])[i]; return isFinite(v) && v > 0 ? Math.min(1.6, Math.max(0.4, v)) : 1; });
+    if (q.pts) { q.pts = normPts(q.pts); if (!q.pts.some(a => a.length)) delete q.pts; }
+    if (q.loc) { q.loc = (Array.isArray(q.loc) ? q.loc : []).filter(L => L && Array.isArray(L.at) && Array.isArray(L.m) && L.at.length === 3 && L.m.length === 3)
+      .map(L => { const o = { at: L.at.map(v => Math.min(1, Math.max(0, +v || 0))), m: L.m.map(v => { v = +v; return isFinite(v) ? Math.min(50, Math.max(1e-4, v)) : 1; }) }; if (+L.lv > 0 && +L.lv < 1) o.lv = +L.lv; return o; }); if (!q.loc.length) delete q.loc; }
     return q;
   };
+  const chanOut = (p, c, x) => { x = Math.max(0, x); const g = p.gamma[c] === 1 ? x : Math.pow(x, p.gamma[c]); return g * (p.pts ? curveM(p.pts[c], x) : 1) * p.gain[c]; };
   const toPWM = (lin, prof) => { // logical linear RGB -> the 3 bytes in the strip's slot order
-    const p = prof || DEFAULT_PROFILE, v = [0, 1, 2].map(c => Math.max(0, Math.min(255, Math.round((p.gamma[c] === 1 ? lin[c] : Math.pow(Math.max(0, lin[c]), p.gamma[c])) * p.gain[c] * 255))));
+    const p = prof || DEFAULT_PROFILE, lm = locMult(p, lin), v = [0, 1, 2].map(c => Math.max(0, Math.min(255, Math.round(chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255))));
     return [0, 1, 2].map(i => v[CH[p.order[i]]]);
   };
+  const rawPWM = (lin, prof) => { const p = prof || DEFAULT_PROFILE, lm = locMult(p, lin); return [0, 1, 2].map(c => chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255); }; // logical R,G,B before rounding/clamp
   const fromPWM = (bytes, prof) => { // inverse: what linear light the profile says the strip emits for these bytes
-    const p = prof || DEFAULT_PROFILE, v = [0, 0, 0]; [0, 1, 2].forEach(i => { v[CH[p.order[i]]] = bytes[i]; });
-    return v.map((b, c) => { const x = Math.min(1, b / 255 / p.gain[c]); return p.gamma[c] === 1 ? x : Math.pow(x, 1 / p.gamma[c]); });
+    const p = prof || DEFAULT_PROFILE; if (p.loc) { const q = Object.assign({}, p); delete q.loc; let est = fromPWM(bytes, q); // undo the hue fix: 2 fixed-point passes
+      for (let k = 0; k < 2; k++) { const lm = locMult(p, est), ord = [0, 0, 0]; [0, 1, 2].forEach(i => { ord[i] = Math.min(255, bytes[i] / (lm ? lm[CH[p.order[i]]] : 1)); }); est = fromPWM(ord, q); } return est; }
+    const v = [0, 0, 0]; [0, 1, 2].forEach(i => { v[CH[p.order[i]]] = bytes[i]; });
+    return v.map((b, c) => { const y = b / 255; if (y <= 0) return 0; if (y >= chanOut(p, c, 1)) return 1;
+      if (!p.pts) { const x = Math.min(1, y / p.gain[c]); return p.gamma[c] === 1 ? x : Math.pow(x, 1 / p.gamma[c]); }
+      let lo = 0, hi = 1; for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (chanOut(p, c, m) < y) lo = m; else hi = m; } return (lo + hi) / 2; });
   };
   const stripHex = h => toSRGBHex(ledColor(h)); // palette swatch = the color the engine actually sends (LED lift applied)
   // the palette exactly as the engine will send it for this recipe (true-color slots, readable floor), as sRGB hex for the screen
   const themeHexes = (r, x) => x.map((h, i) => { if (h.toUpperCase() === "#000000") return "#000000"; if (r && r.dc && r.dc[i] != null) { const c0 = hexLin(h), m = Math.max(...c0); return toSRGBHex(m > 0 ? c0.map(v => v / m * Math.pow(Math.min(r.dc[i], Math.pow(m, 1 / 2.2)), 2.2)) : c0); } const nm = namedMode(h, i, r); if (nm === "deep") return toSRGBHex(deepColor(h)); if (nm === "true") return toSRGBHex(trueColor(h));
     let c = (r && (r.tc === true || (Array.isArray(r.tc) && r.tc.includes(i)))) ? trueColor(h) : ledColor(h);
     if (r && FLOOR_M.has(r.m) && !r.dim) c = readable(c, r.minP ?? 0.55); return toSRGBHex(c); });
-  return { xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
+  return { curveM, rawPWM, xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
 })();
 if (typeof module !== "undefined") module.exports = LL;
