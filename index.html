@@ -600,7 +600,10 @@ function calMatch(step){const M=MATCH[step],lin=LL.hexLin(M.ref);if(cal.timer)cl
     let T=typeof fs==="function"?fs(b).slice():[0,1,2].map(c=>{const v=b[c],f=fs[c];if(!f||!(lin[c]>0))return v;if(v===0&&f<1)return 0;return f>1?Math.max(v+2,v*f):Math.max(0,Math.min(v-1,v*f))});
     const mx=Math.max(...T);if(mx>255)T=T.map(v=>v*255/mx);
     let P=P0;
-    {const ml=Math.max(...lin),at=lin.map(v=>v/ml),lv=step==="dim"?ml:undefined,loc=(P0.loc||[]).map(L=>Object.assign({},L,{at:L.at.slice(),m:L.m.slice()}));
+    if(step==="white"){ // Cam 2026-12-10 "that's not the right white color showing on the strip still again": a LOCAL white fix left
+      // near-whites (Reading cream 230,186,114) on the old bluer balance (MEASURED). White is the strip's white balance: gains.
+      const isW=L=>L.at.every(v=>v>0.999);P=LL.normProfile(Object.assign({},P0,{gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:(P0.loc||[]).filter(L=>!isW(L))}))}
+    else{const ml=Math.max(...lin),at=lin.map(v=>v/ml),lv=step==="dim"?ml:undefined,loc=(P0.loc||[]).map(L=>Object.assign({},L,{at:L.at.slice(),m:L.m.slice()}));
       let L=loc.find(L=>L.at.every((v,i)=>Math.abs(v-at[i])<1e-3)&&(L.lv||1)===(lv||1));
       if(!L){L={at,m:[1,1,1]};if(lv)L.lv=lv;loc.push(L)}const raw=LL.rawPWM(lin,P0);for(let c=0;c<3;c++)if(raw[c]>0&&T[c]!==b[c])L.m[c]*=Math.max(T[c],0.4)/raw[c];P=LL.normProfile(Object.assign({},P0,{loc}))}
     if(cal.fix&&cal.keep)P=holdOthers(P,cal.keep,step);
@@ -641,6 +644,10 @@ function fixUndoUI(){const g=store.get("fixStart",null),row=$("#calFixRow");if(!
   if(g&&!cal){if(!u){u=document.createElement("button");u.id="calFixUndo";row.append(u)}u.textContent="Undo the unfinished "+(MATCH[g.step]?MATCH[g.step].name:"color")+" fix";
     u.onclick=()=>{saveProf(g.p);try{localStorage.removeItem("ll_fixStart")}catch(e){}log("unfinished fix undone");u.remove();$("#calSum").textContent=calSummary()}}else if(u&&!g)u.remove()}
 setTimeout(fixUndoUI,0);
+(function whiteToGains(){try{const isW=L=>L.at.every(v=>v>0.999);if(!prof.loc||!prof.loc.some(isW))return;const keep=holdBytes(prof),T=keep.white;
+  let P=LL.normProfile(Object.assign({},prof,{gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:prof.loc.filter(L=>!isW(L))}));P=holdOthers(P,keep,"white");
+  saveProf(P);log("white "+T.join(",")+" moved into the white balance (gains "+P.gain.map(g=>Math.round(g*100)).join("/")+"), so near-white colors follow it");
+  if(typeof resumeLook==="function"&&!cal)setTimeout(resumeLook,300)}catch(e){log("white migration failed: "+e.message)}})();
 $("#calFixWhite").onclick=()=>calFix("white");$("#calFixOrange").onclick=()=>calFix("orange");$("#calFixViolet").onclick=()=>calFix("violet");$("#calFixBrown").onclick=()=>calFix("dim");
 $("#calStart").onclick=()=>calStart(true);calResumeUI();
 try{log("profile at start: "+(prof.src||"?")+", gain "+prof.gain.map(g=>Math.round(g*100)).join("/")+", white "+LL.toPWM([1,1,1],prof).join(",")+", orange "+LL.toPWM(LL.hexLin("#FF8000"),prof).join(",")+", violet "+LL.toPWM(LL.hexLin("#9A30FF"),prof).join(",")+", brown "+LL.toPWM(LL.hexLin("#8A4A1E"),prof).join(",")+", fixes "+((prof.loc||[]).length))}catch(e){}
