@@ -72,6 +72,7 @@
   .helpbox ol{margin:0 0 12px;padding-left:20px}
   .helpbox li{margin-bottom:6px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -109,7 +110,7 @@
   </div>
 
   <div class="tab" data-tab="themes">
-    <input id="q" type="search" placeholder="Search 270+ themes: stranger things, christmas, longhorns, aurora…">
+    <input id="q" type="search" placeholder="Search themes: stranger things, christmas, longhorns, aurora…">
     <div class="chips" id="catChips"></div>
     <div id="themeList"></div>
   </div>
@@ -198,6 +199,7 @@ const log=m=>{const l=$("#log");l.textContent=(new Date().toLocaleTimeString()+"
 const setStatus=(t,ok)=>{$("#status").textContent=t;$("#status").classList.toggle("ok",!!ok)};
 // Light Lab phone app (2026-12-10): when this page runs inside the app, window.LLNative is the lights service that keeps playing with the screen off
 const NATIVE=(typeof window.LLNative==="object"&&window.LLNative)||null;
+let wbShow=false; // "Show white" is what the strip shows (fine-tune sliders then update it live)
 let dev=null,chr=null,pending=null,connected=false,powered=(()=>{try{return JSON.parse(localStorage.getItem("ll_powered")??"true")!==false}catch(e){return true}})(),want=false,last="",attaching=false;
 // ===== Bluetooth link (rewritten 2026-12-06 after Cam: "everything's on a huge delay", "says connected but it isn't") =====
 // ROOT CAUSE (MEASURED in code + RESEARCHED): the old pump sent a frame every 15 ms with writeValueWithoutResponse.
@@ -241,7 +243,7 @@ function showConn(){const cb=$("#connect");if(connected){cb.textContent="✓ Con
 async function checkLink(why){if(NATIVE)return;if(!want||!dev||attaching)return;
   if(!dev.gatt.connected||!chr){if(connected){connected=false;chr=null;showConn()}if(!reconnecting)log("check ("+why+"): not connected, reconnecting");if(kick)kick();reconnect();return}
   if(busyGen===linkGen||cmdQ.size||pending)return; // traffic is already flowing: a dead link shows up as failed writes within ~5 s
-  cmdQ.set("probe",canRead?"READ":CMD.bri(briSent>0?briSent:Math.max(1,briHW)));pump()} // two failed tries in a row = link dead -> reconnect (inside pump)
+  cmdQ.set("probe",canRead?"READ":powered?CMD.bri(briSent>0?briSent:Math.max(1,briHW)):CMD.off());pump()} // two failed tries in a row = link dead -> reconnect (inside pump)
 setInterval(()=>{if(NATIVE||document.hidden||!want)return;if(connected&&dev&&!dev.gatt.connected)return linkDead("radio dropped");
   if(connected&&Date.now()-lastOkAt>20000)checkLink("idle");if(!connected&&!reconnecting&&!attaching&&dev)reconnect()},2500);
 window.addEventListener("pageshow",()=>checkLink("reopened"));window.addEventListener("focus",()=>checkLink("focus"));
@@ -380,7 +382,7 @@ setInterval(()=>{if(NATIVE)return;const tgt=MOODS[moodNow()].cap;if(Math.abs(cap
 // ===== player =====
 let current=null,gen=null,raf=0,tAcc=0,lastNow=0,curMood=null,showTimer=null,celebrate=null,lastFrame=0;
 const spd=()=>1; // no pace slider (Cam 2026-12-06): every theme runs at its researched, designed tempo
-function play(th,keepShow){if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;tAcc=0;lastNow=performance.now();curMood=moodNow();
+function play(th,keepShow){wbShow=false;if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;tAcc=0;lastNow=performance.now();curMood=moodNow();
   const MR=moodRecipe(th.r,curMood,th);gen=LL.build(MR,th.x);gen.realtime=MR.m==="ramp";
   if(!connected)log("not connected yet — tap Connect");if(connected&&!powered){send(CMD.on());setPow(true)}
   $("#now").textContent="▶ "+th.n+" · "+motionLabel(MR)+(curMood!=="day"?" · "+MOODS[curMood].label:"");
@@ -420,7 +422,7 @@ function chipMode(th){if(!th||!th.r)return null;const r=th.r,cols=th.x.filter(h=
 function handOff(){const cm=chipMode(current);if(!cm||!connected)return false;handedOff=true;last="";send(CMD.mode(cm[0]));send(CMD.speed(modeSpeed(cm[0])));log("device-smooth: "+cm[1]);return true}
 function takeBack(){if(!handedOff)return;handedOff=false;last="";lastNow=performance.now();log("back to app control")}
 function startCelebrate(){if(!current)return;takeBack();celebrate={g:LL.build({m:"fireworks",gap:0.15,level:1,ov:[]},current.x),t0:tAcc,len:10};log("celebrate: "+current.n)}
-function stopAnim(){current=null;pending=null;celebrate=null;cancelAnimationFrame(raf);$("#detail").style.display="none";$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"));wakeSync()}
+function stopAnim(){wbShow=false;current=null;pending=null;celebrate=null;cancelAnimationFrame(raf);$("#detail").style.display="none";$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"));wakeSync()}
 function showDetail(th){const d=$("#detail");d.style.display="block";
   $("#detailBody").innerHTML=`<div style="font-weight:600;font-size:16px"></div><div class="info"></div><div class="info"></div><div class="bar" style="height:12px">${LL.themeHexes(th.r,th.x).map(h=>`<i style="background:${h}"></i>`).join("")}</div><div class="row" style="margin-top:10px"><button id="celBtn">🎉 Celebrate (10 s)</button><button id="favNow"></button></div>`;
   const [a,b,c]=$("#detailBody").querySelectorAll("div");a.textContent=th.n;b.textContent=(th.v==="Light Lab"?"Light Lab original":th.v==="Mine"?"Your theme":th.v+(th.lab==="G"?" (designer pick)":""))+" · "+motionLabel(th.r);
@@ -502,8 +504,7 @@ async function startMusic(){const pal0=(current?current.x:["#ff00c8","#00e5ff","
   audio={stop(){run=false;stream.getTracks().forEach(t=>t.stop());ac.close();setTimeout(wakeSync)}};wakeSync();$("#music").textContent="Stop music sync";$("#now").textContent="▶ Music sync";log("music sync on")}
 $("#music").onclick=()=>audio?stopMusic():startMusic().catch(e=>log("mic: "+e.message));
 ["wbR","wbG","wbB"].forEach((k,i)=>{$("#"+k).value=Math.round(prof.gain[i]*100);$("#"+k).oninput=e=>{const g=prof.gain.slice();g[i]=+e.target.value/100;store.set(k,+e.target.value);saveProf(Object.assign({},prof,{gain:g,src:"sliders"}));if(wbShow){last="";out([1,1,1])}}});
-function ensureOn(){if(!powered){send(CMD.on());setPow(true);applyBri(true)}}
-let wbShow=false;
+function ensureOn(){if((connected||NATIVE)&&!powered){send(CMD.on());setPow(true);applyBri(true)}}
 $("#wbTest").onclick=()=>{stopShow();stopAnim();ensureOn();last="";out([1,1,1]);wbShow=true;$("#now").textContent="Calibration white"};
 $("#wbReset").onclick=()=>{saveProf(LL.DEFAULT_PROFILE);["wbR","wbG","wbB"].forEach(k=>store.set(k,$("#"+k).value));$("#calSum").textContent=calSummary()};
 $("#fastStrobe").checked=store.get("fast",false);$("#fastStrobe").onchange=e=>{store.set("fast",e.target.checked);THEMES.forEach(t=>t.r.fast=e.target.checked);if(current)play(current)};
@@ -517,11 +518,18 @@ $("#chipHide").checked=store.get("chipHide",true);$("#chipHide").onchange=e=>sto
 // Raw bytes are sent for step 1 (no profile), later steps go through a trial profile. Saved to ll_profile.
 const calSummary=()=>`Now: order ${prof.order}, gain ${prof.gain.map(g=>Math.round(g*100)).join("/")}, gamma ${prof.gamma.map(g=>g.toFixed(2)).join("/")} (${prof.src==="calibrated"?"calibrated":prof.src==="sliders"?"hand-tuned":"default for typical strips"})`;
 let cal=null;
-function calStop(){const had=!!cal;if(cal&&cal.timer)clearInterval(cal.timer);cal=null;$("#calBox").hidden=true;last="";applyBri(true);if(had)resumeLook()} // audit #21: back to what was on
-function calShow(step,q,refHex,btns){$("#calBox").hidden=false;$("#calStep").textContent=step;$("#calQ").textContent=q;
+function calStop(){const had=!!cal;if($("#calNav"))$("#calNav").innerHTML="";if(cal&&cal.timer)clearInterval(cal.timer);cal=null;$("#calBox").hidden=true;last="";applyBri(true);if(had)resumeLook()} // audit #21: back to what was on
+function calShow(step,q,refHex,btns){$("#calBox").hidden=false;$("#calBox").scrollIntoView({block:"center",behavior:"smooth"});$("#calStep").textContent=step;$("#calQ").textContent=q;
   const r=$("#calRef");r.style.display=refHex?"block":"none";if(refHex){r.style.background=refHex;r.style.boxShadow=`0 0 30px ${refHex}`}
   $("#calAB").style.display="none";const b=$("#calBtns");b.innerHTML="";for(const[l,f,cls]of btns){const e=document.createElement("button");e.textContent=l;if(cls)e.className=cls;e.onclick=f;b.append(e)}}
-function calCycle(frames,ms,label){if(cal.timer)clearInterval(cal.timer);let i=0;const go=()=>{const f=frames[i%frames.length];last="";f.raw?sendRaw(f.raw):out(f.lin,f.prof);if(label){$("#calAB").style.display="block";$("#calAB").textContent="Strip now: "+f.tag}cal.on=i%frames.length;i++};go();cal.timer=setInterval(go,ms)}
+// Cam 2026-12-10: "It needs to switch color slower, it's hard to tell" -> no timer: the strip HOLDS one candidate until he
+// taps Next / Back, and the screen says which one is on (A of 5). He compares at his own pace, then taps the letter he likes.
+function calCycle(frames,ms,label){if(cal.timer)clearInterval(cal.timer);cal.timer=null;let i=0;
+  const show=()=>{const f=frames[i];last="";f.raw?sendRaw(f.raw):out(f.lin,f.prof);cal.on=i;
+    if(label){$("#calAB").style.display="block";$("#calAB").textContent="Strip now: "+f.tag+"  ("+(i+1)+" of "+frames.length+")"}};
+  let nav=$("#calNav");if(!nav){nav=document.createElement("div");nav.id="calNav";nav.className="row";$("#calBtns").before(nav)}
+  nav.innerHTML="";const mk=(t,d)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{i=(i+d+frames.length)%frames.length;show()};nav.append(b)};
+  mk("◀ Back",-1);mk("Next ▶",1);show()}
 const WHITES=[["A",[1,0.70,0.94]],["B",[1,0.62,0.84]],["C",[1,0.78,1]],["D",[0.9,0.70,1]],["E",[1,0.66,0.76]]];
 function calStart(){if(!connected){$("#calSum").textContent="Connect to the strip first, then tap Start.";return}
   stopShow();stopAnim();stopMusic();ensureOn();wbShow=false;cal={prev:store.get("lastLook",null),order:[],p:Object.assign({},prof,{order:"RGB",gamma:[1,1,1]}),taps:0,t0:Date.now()};send(CMD.bri(80));calOrder(0)}
@@ -529,22 +537,22 @@ function calOrder(slot){const left=["R","G","B"].filter(c=>!cal.order.includes(c
   if(left.length===1){cal.order.push(left[0]);cal.p.order=cal.order.join("");return calWhite()}
   const raw=[0,0,0];raw[slot]=255;if(cal.timer)clearInterval(cal.timer);last="";sendRaw(raw);
   calShow(`Step 1 of 4: wiring (${slot+1}/2)`,"What color is the strip showing right now?",null,left.map(c=>[names[c],()=>{cal.taps++;cal.order.push(c);calOrder(slot+1)}]).concat([["Cancel",calStop]]))}
-function calWhite(){calShow("Step 2 of 4: white","The strip steps through 5 whites (A to E). Tap the letter that looks most like plain white paper (no green, pink or blue tint).",null,
+function calWhite(){calShow("Step 2 of 4: white","The strip shows 5 whites (A to E), one at a time. Use Next / Back to look at each as long as you like, then tap the letter that looks most like plain white paper (no green, pink or blue tint).",null,
   WHITES.map(([l,g])=>[l,()=>{cal.taps++;cal.p.gain=g.slice();calGain(1,0,0.15)}]).concat([["Cancel",calStop]]));
   calCycle(WHITES.map(([l,g])=>({lin:[1,1,1],prof:LL.normProfile(Object.assign({},cal.p,{gain:g})),tag:l})),1500,true)}
 // A/B on one channel's gain against an on-screen reference color: A = gain x(1-d), B = gain x(1+d)
 function calGain(ch,round,d){const ref=ch===1?"#FF8000":"#9A30FF",lin=LL.hexLin(ref),mk=k=>{const g=cal.p.gain.slice();g[ch]=Math.max(0.2,Math.min(1,g[ch]*k));return LL.normProfile(Object.assign({},cal.p,{gain:g}))};
   const A=mk(1-d),B=mk(1+d),pickP=P=>{cal.taps++;cal.p=Object.assign({},cal.p,{gain:P.gain});
     if(ch===1&&round===0)return calGain(1,1,d/2);if(ch===1)return calGain(2,0,0.15);return calGamma()};
-  calShow(`Step ${ch===1?3:3} of 4: ${ch===1?"orange":"violet"} match${ch===1?" ("+(round+1)+"/2)":""}`,`The strip switches between A and B. Which one looks more like this ${ch===1?"orange":"violet"} on the screen?`,ref,
+  calShow(`Step ${ch===1?3:3} of 4: ${ch===1?"orange":"violet"} match${ch===1?" ("+(round+1)+"/2)":""}`,`Use Next / Back to switch the strip between A and B. Which one looks more like this ${ch===1?"orange":"violet"} on the screen?`,ref,
     [["A",()=>pickP(A)],["B",()=>pickP(B)],["Same",()=>pickP(LL.normProfile(cal.p))]]);
   calCycle([{lin,prof:A,tag:"A"},{lin,prof:B,tag:"B"}],1500,true)}
 function calGamma(){const ref="#8A4A1E",lin=LL.hexLin(ref),mk=g=>LL.normProfile(Object.assign({},cal.p,{gamma:[g,g,g]}));const A=mk(0.85),B=mk(1.18);
   const pickP=P=>{cal.taps++;cal.p=Object.assign({},cal.p,{gamma:P.gamma});calDone()};
-  calShow("Step 4 of 4: dim colors","Which one looks more like this dim brown on the screen (A or B)?",ref,[["A",()=>pickP(A)],["B",()=>pickP(B)],["Same",()=>pickP(LL.normProfile(cal.p))]]);
+  calShow("Step 4 of 4: dim colors","Use Next / Back to switch between A and B. Which one looks more like this dim brown on the screen?",ref,[["A",()=>pickP(A)],["B",()=>pickP(B)],["Same",()=>pickP(LL.normProfile(cal.p))]]);
   calCycle([{lin,prof:A,tag:"A"},{lin,prof:B,tag:"B"}],1500,true)}
-function calDone(){if(cal.timer)clearInterval(cal.timer);const p=LL.normProfile(Object.assign({},cal.p,{src:"calibrated",at:new Date().toISOString().slice(0,10)}));
-  calShow("Done","Saved. The strip now shows this orange through your new profile. Tap Save to keep it, or Undo.","#FF8000",[["Save",()=>{saveProf(p);log("profile saved: "+p.order+" "+p.gain.map(g=>Math.round(g*100)).join("/"));calStop();$("#calSum").textContent=calSummary()},"primary"],["Undo",()=>{calStop();$("#calSum").textContent=calSummary()}]]);
+function calDone(){if(cal.timer)clearInterval(cal.timer);if($("#calNav"))$("#calNav").innerHTML="";const p=LL.normProfile(Object.assign({},cal.p,{src:"calibrated",at:new Date().toISOString().slice(0,10)}));
+  calShow("Done","Done. The strip now shows this orange through your new profile. Tap Save to keep it, or Undo to go back.","#FF8000",[["Save",()=>{saveProf(p);log("profile saved: "+p.order+" "+p.gain.map(g=>Math.round(g*100)).join("/"));calStop();$("#calSum").textContent=calSummary()},"primary"],["Undo",()=>{calStop();$("#calSum").textContent=calSummary()}]]);
   last="";out(LL.hexLin("#FF8000"),p);log("calibration: "+cal.taps+" taps, "+Math.round((Date.now()-cal.t0)/1000)+" s")}
 $("#calStart").onclick=calStart;
 function showNameBox(){$("#nickIn").value=nick();$("#hwRow").hidden=!hwName}
@@ -559,6 +567,7 @@ $("#pwr").onclick=()=>{if(!connected){log("not connected: tap Connect first");ch
 let bt,bLast=0;$("#bri").oninput=e=>{const now=Date.now();if(now-bLast>=80){bLast=now;applyBri()}clearTimeout(bt);bt=setTimeout(()=>{applyBri();store.set("bri",+e.target.value)},60)};
 // OLED battery saver: black screen while the wake lock keeps the page (and the lights) running
 $("#dimBtn").onclick=()=>{$("#dimmer").classList.add("on");wake()};$("#dimmer").onclick=()=>$("#dimmer").classList.remove("on");
+$("#q").placeholder="Search "+THEMES.length+" themes: stranger things, christmas, longhorns, aurora…";
 $("#q").oninput=()=>{if($("#q").value&&catSel!=="All"){catSel="All";store.set("cat","All");renderChips()}renderThemes()};
 $("#showBtn").onclick=()=>showTimer?stopShow():startShow();
 $("#bri").value=store.get("bri",100);
@@ -609,7 +618,7 @@ window.LLImport=b=>{try{const s=atob(b.replace(/-/g,"+").replace(/_/g,"/")),o=JS
   localStorage.setItem("ll_importedN",String(n));location.reload()}catch(e){log("settings move failed: "+e.message)}};
 $("#appMove").onclick=()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ll_"))o[k]=localStorage.getItem(k)}
   const d=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_");
-  log("opening the phone app with "+Object.keys(o).length+" saved settings");location.href="intent://import?d="+d+"#Intent;scheme=lightlab;package=com.aios.lightlab;end"};
+  log("opening the phone app with "+Object.keys(o).length+" saved settings");location.href="intent://import?d="+d+"#Intent;scheme=lightlab;package=com.aios.lightlab;S.browser_fallback_url="+encodeURIComponent("https://cameronrt.github.io/light-lab/?app=missing")+";end"};
 if(localStorage.getItem("ll_importedN")){log("moved "+localStorage.getItem("ll_importedN")+" settings from the browser version");localStorage.removeItem("ll_importedN")}
 
 // ===== Light Lab phone app: the lights service plays, this page is the remote (2026-12-10) =====
@@ -647,7 +656,7 @@ if(NATIVE){
   const nyeFor=th=>{if(!(th.nye||/at midnight/.test(th.tr||"")))return"";const r={m:"fireworks",level:1,ov:[]},key=keyOf(th.id+"#nye",r,th.x);
     if(!NATIVE.hasBank(key,"day")&&!queued(key,"day")){Q.push(job(key,"day",()=>LL.build(r,th.x),{secs:240,tint:"day",spdMood:"day"}));runQ()}return key};
   const spec=(th,now)=>({key:ensure(th,now),name:th.n,nye:nyeFor(th)});
-  play=function(th,keepShow){if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;curMood=moodNow();
+  play=function(th,keepShow){wbShow=false;if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;curMood=moodNow();
     const MR=moodRecipe(th.r,curMood,th);if(!powered)setPow(true);
     $("#now").textContent="▶ "+th.n+" · "+motionLabel(MR)+(curMood!=="day"?" · "+MOODS[curMood].label:"");
     document.querySelectorAll(".card").forEach(b=>b.classList.toggle("on",b.dataset.id===th.id));
