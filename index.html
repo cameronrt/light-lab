@@ -418,11 +418,11 @@ const modeSpeed=m=>m>=0x8b&&m<=0x91?30:(m===0x89||m===0x8a||(m>=0x92&&m<=0x94))?
 let handedOff=false;
 function chipMode(th){if(!th||!th.r)return null;const r=th.r,cols=th.x.filter(h=>h.toUpperCase()!=="#000000").map(LL.ledColor);
   if(["rainbow","progression"].includes(r.m)&&cols.length>=5)return[0x8a,"Fade: 7 colors"];
-  if(r.m==="breathe"&&(r.single||cols.length===1)){const L=LL.toLab(cols[0]),C=Math.hypot(L[1],L[2]);if(C<0.06)return[0x91,"Breathe white"];
+  if(r.m==="breathe"&&(r.single||cols.length===1)){if((r.depth??1)<0.6)return null;const L=LL.toLab(cols[0]),C=Math.hypot(L[1],L[2]);if(C<0.06)return[0x91,"Breathe white"];if(C<0.12)return null; // audit #15: Moonlight (pale, 35% breath) is not "Breathe blue"
     const h=(Math.atan2(L[2],L[1])*180/Math.PI+360)%360;const H=[[29,0x8b,"Breathe red"],[142,0x8c,"Breathe green"],[264,0x8d,"Breathe blue"],[110,0x8e,"Breathe yellow"],[195,0x8f,"Breathe cyan"],[328,0x90,"Breathe purple"]];
     let best=null,bd=99;for(const[hh,c,n]of H){const d=Math.min(Math.abs(h-hh),360-Math.abs(h-hh));if(d<bd){bd=d;best=[c,n]}}return bd<=25?best:null}
   return null}
-function handOff(){const cm=chipMode(current);if(!cm||!connected)return false;handedOff=true;last="";send(CMD.mode(cm[0]));send(CMD.speed(modeSpeed(cm[0])));log("device-smooth: "+cm[1]);return true}
+function handOff(){const cm=chipMode(current);if(!cm||!connected)return false;handedOff=true;last="";send(CMD.mode(cm[0]));send(CMD.speed(modeSpeed(cm[0])));log("device-smooth: "+cm[1]);if(current)$("#now").textContent="▶ "+current.n+" · on the strip's chip ("+cm[1]+")";return true}
 function takeBack(){if(!handedOff)return;handedOff=false;last="";lastNow=performance.now();log("back to app control")}
 function startCelebrate(){if(!current)return;takeBack();celebrate={g:LL.build({m:"fireworks",gap:0.15,level:1,ov:[]},current.x),t0:tAcc,len:10};log("celebrate: "+current.n)}
 function stopAnim(){wbShow=false;current=null;pending=null;celebrate=null;cancelAnimationFrame(raf);$("#detail").style.display="none";$("#now").textContent="";document.querySelectorAll(".card.on").forEach(b=>b.classList.remove("on"));wakeSync()}
@@ -431,6 +431,10 @@ function showDetail(th){const d=$("#detail");d.style.display="block";
   const [a,b,c]=$("#detailBody").querySelectorAll("div");a.textContent=th.n;b.textContent=(th.v==="Light Lab"?"Light Lab original":th.v==="Mine"?"Your theme":th.v+(th.lab==="G"?" (designer pick)":""))+" · "+motionLabel(th.r);
   c.textContent=(th.tr||"")+(th.ref?"  Based on: "+th.ref:"");$("#celBtn").onclick=startCelebrate;const fb=$("#favNow");
   const cm=chipMode(th);if(cm){const cb=document.createElement("button");cb.textContent="Run on strip chip ("+cm[1]+")";cb.title="Smoothest possible fade, no Bluetooth jitter, keeps going if the phone sleeps (uses the strip's own colors)";cb.onclick=()=>{if(current!==th)play(th);handOff()};fb.parentNode.append(cb)}
+  if(store.get("custom",[]).some(c=>c.id===th.id)){const del=document.createElement("button");del.textContent="Delete this theme";let armed=false; // audit #33
+    del.onclick=()=>{if(!armed){armed=true;del.textContent="Tap again to delete "+th.n;setTimeout(()=>{armed=false;del.textContent="Delete this theme"},4000);return}
+      store.set("custom",store.get("custom",[]).filter(c=>c.id!==th.id));const i=THEMES.indexOf(th);if(i>=0)THEMES.splice(i,1);favs.delete(th.id);saveFavs();if(current===th)stopAnim();$("#detail").style.display="none";renderChips();renderAll();log("deleted "+th.n)};
+    fb.parentNode.append(del)}
   if(find(th.id)){fb.textContent=favs.has(th.id)?"★ Saved":"☆ Save to favorites";fb.onclick=()=>{toggleFav(th.id);showDetail(th)}}else fb.remove()}
 
 // ===== favorites + show =====
