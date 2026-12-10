@@ -157,7 +157,7 @@
     <section id="calSec"><h2>🎨 Match my strip (about 2 minutes)</h2>
       <p class="note">Makes the strip show the same colors as this screen: finds the strip's wiring order, its true white, and how strong each LED color is. Connect first, turn the room lights down, look at the strip and this screen side by side.</p>
       <div class="row"><button id="calStart" class="primary">Start</button><span class="note" id="calSum"></span></div>
-      <div class="row" id="calFixRow" style="margin-top:6px"><span class="note" style="width:100%">Already matched? Fix just one color (keeps everything else, saves the moment you tap Matches):</span><button id="calFixOrange">Fix orange</button><button id="calFixViolet">Fix violet</button><button id="calFixBrown">Fix brown</button></div>
+      <div class="row" id="calFixRow" style="margin-top:6px"><span class="note" style="width:100%">Already matched? Fix just one color (keeps everything else, saves the moment you tap Matches):</span><button id="calFixWhite">Fix white</button><button id="calFixOrange">Fix orange</button><button id="calFixViolet">Fix violet</button><button id="calFixBrown">Fix brown</button></div>
       <div id="calBox" hidden style="margin-top:10px">
         <div id="calStep" style="font-weight:600"></div><div id="calQ" class="info" style="font-size:14px"></div>
         <div id="calRef" style="height:64px;border-radius:12px;margin:10px 0;display:none"></div>
@@ -258,7 +258,7 @@ let swHex="",lowOff=false;
 let prof=(()=>{const p=store.get("profile",null);if(p)return LL.normProfile(p);
   const g=["wbR","wbG","wbB"].map((k,i)=>store.get(k,null)),d=LL.DEFAULT_PROFILE;
   if(g.some(v=>v!=null))return LL.normProfile({gain:g.map((v,i)=>v==null?d.gain[i]:v/100),src:"sliders"});return LL.normProfile(d)})();
-const saveProf=p=>{prof=LL.normProfile(p);store.set("profile",prof);try{log("profile now "+(prof.src||"?")+": gain "+prof.gain.map(g=>Math.round(g*100)).join("/")+", orange "+LL.toPWM(LL.hexLin("#FF8000"),prof).join(",")+", white "+LL.toPWM([1,1,1],prof).join(","))}catch(e){}["wbR","wbG","wbB"].forEach((k,i)=>{$("#"+k).value=Math.round(prof.gain[i]*100)});last="";swHex=""};
+const saveProf=p=>{prof=LL.normProfile(p);store.set("profile",prof);if(!(cal&&cal.fix&&!cal.fixed))try{log("profile now "+(prof.src||"?")+": gain "+prof.gain.map(g=>Math.round(g*100)).join("/")+", orange "+LL.toPWM(LL.hexLin("#FF8000"),prof).join(",")+", white "+LL.toPWM([1,1,1],prof).join(","))}catch(e){}["wbR","wbG","wbB"].forEach((k,i)=>{$("#"+k).value=Math.round(prof.gain[i]*100)});last="";swHex=""};
 let briHW=100;
 function sendRaw(bytes){if(NATIVE){NATIVE.call("live",JSON.stringify({r:bytes[0],g:bytes[1],b:bytes[2],name:"Calibration"}));return}pending=CMD.rgb(bytes[0],bytes[1],bytes[2]);pump()}
 function out(lin,profOverride){ // linear RGB 0..1 -> strip profile -> PWM (brightness/mood/sleep dimming happen in hardware, see applyBri)
@@ -388,7 +388,7 @@ const spd=()=>1; // no pace slider (Cam 2026-12-06): every theme runs at its res
 function play(th,keepShow){wbShow=false;if(!keepShow)stopShow();stopMusic();celebrate=null;handedOff=false;current=th;tAcc=0;lastNow=performance.now();curMood=moodNow();
   const MR=moodRecipe(th.r,curMood,th);gen=LL.build(MR,th.x);gen.realtime=MR.m==="ramp";
   if(!connected)log("not connected yet — tap Connect");if(connected&&!powered){send(CMD.on());setPow(true)}
-  $("#now").textContent="▶ "+th.n+" · "+motionLabel(MR)+(curMood!=="day"?" · "+MOODS[curMood].label:"");
+  $("#now").textContent=(!connected&&!NATIVE?"Not connected: tap Connect to play ":"▶ ")+th.n+" · "+motionLabel(MR)+(curMood!=="day"?" · "+MOODS[curMood].label:"");
   document.querySelectorAll(".card").forEach(b=>b.classList.toggle("on",b.dataset.id===th.id));
   if(find(th.id))store.set("last",th.id);saveLook(th);showDetail(th);cancelAnimationFrame(raf);wakeSync();
   const loop=()=>{if(current!==th)return;tick();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
@@ -441,6 +441,7 @@ function startShow(){const list=THEMES.filter(t=>favs.has(t.id));if(!list.length
   stopShow();let i=0;const sh=$("#showShuffle").checked;
   const next=()=>{let th=sh?list[Math.floor(Math.random()*list.length)]:list[i++%list.length];if(sh)while(list.length>1&&th===current)th=list[Math.floor(Math.random()*list.length)];play(th,true)};
   next();showTimer=setInterval(next,+$("#showMin").value*60000);$("#showBtn").textContent="Stop show";log("show: "+list.length+" themes")}
+$("#showMin").onchange=$("#showShuffle").onchange=()=>{if(showTimer){startShow();log("show: new setting applied")}}; // audit #17
 function stopShow(){if(showTimer){clearInterval(showTimer);showTimer=null;$("#showBtn").textContent="Start show"}}
 
 // ===== rendering =====
@@ -475,7 +476,7 @@ setInterval(renderMood,60000);
 
 // ===== Motion Lab =====
 let labCols=store.get("labCols",["#ff2d95","#00e5d4","#ffd200"]);
-function renderLab(){const w=$("#labCols");w.innerHTML="";labCols.forEach((c,i)=>{const inp=document.createElement("input");inp.type="color";inp.value=c;inp.oninput=e=>{labCols[i]=e.target.value;store.set("labCols",labCols)};
+function renderLab(){const w=$("#labCols");w.innerHTML="";labCols.forEach((c,i)=>{const inp=document.createElement("input");inp.type="color";inp.value=c;inp.oninput=e=>{labCols[i]=e.target.value;store.set("labCols",labCols);if(current&&current.id==="lab"){clearTimeout(window.__labT);window.__labT=setTimeout(()=>$("#labPlay").click(),120)}};
   const x=document.createElement("button");x.textContent="×";x.style.cssText="padding:4px 10px;min-height:44px;min-width:44px";x.onclick=()=>{if(labCols.length>1){labCols.splice(i,1);store.set("labCols",labCols);renderLab()}};w.append(inp,x)})}
 const ms=$("#labMotion");Object.entries(MOTION_NAMES).filter(([k])=>!["ramp","spooky","progression","timeline","alphabet","chase"].includes(k)).forEach(([k,l])=>{const o=document.createElement("option");o.value=k;o.textContent=l;ms.append(o)});ms.value=store.get("labMotion","river");
 function labRecipe(){const base=LL.parse("",labCols);const D={hold:2,fade:1.5,step:0.35,per:{river:20,wave:3,seqfade:2.5,breathe:5,rainbow:20,swing:3,pulse:1,call:3,beacon:1.3,charge:4}[ms.value]||5,step:ms.value==="passby"?0.9:0.35,rate:2,level:1};
@@ -521,7 +522,7 @@ $("#chipHide").checked=store.get("chipHide",true);$("#chipHide").onchange=e=>sto
 // Raw bytes are sent for step 1 (no profile), later steps go through a trial profile. Saved to ll_profile.
 const calSummary=()=>`Now: order ${prof.order}, gain ${prof.gain.map(g=>Math.round(g*100)).join("/")}, gamma ${prof.gamma.map(g=>g.toFixed(2)).join("/")} (${prof.src==="calibrated"?"calibrated":prof.src==="sliders"?"hand-tuned":"default for typical strips"})`;
 let cal=null;
-function calStop(){const had=!!cal;if(cal&&cal.fix&&!cal.fixed&&cal.fixStart){saveProf(cal.fixStart);log("fix "+cal.fix+": cancelled, color put back")}if($("#calNav"))$("#calNav").innerHTML="";if(cal&&cal.timer)clearInterval(cal.timer);if(cal&&cal.blink)clearTimeout(cal.blink);cal=null;setTimeout(calResumeUI,0);$("#calBox").hidden=true;last="";applyBri(true);if(had)resumeLook()} // audit #21: back to what was on
+function calStop(){const had=!!cal;if(cal&&cal.fix&&!cal.fixed&&cal.fixStart){const fs=cal.fixStart,st=cal.fix;cal.fixed=true;saveProf(fs);log("fix "+st+": cancelled, color put back")}if(cal&&cal.fix){try{localStorage.removeItem("ll_fixStart")}catch(e){}setTimeout(fixUndoUI,0)}if($("#calNav"))$("#calNav").innerHTML="";if(cal&&cal.timer)clearInterval(cal.timer);if(cal&&cal.blink)clearTimeout(cal.blink);cal=null;setTimeout(calResumeUI,0);$("#calBox").hidden=true;last="";applyBri(true);if(had)resumeLook()} // audit #21: back to what was on
 function calShow(step,q,refHex,btns){$("#calBox").hidden=false;$("#calBox").scrollIntoView({block:"center",behavior:"smooth"});$("#calStep").textContent=step;$("#calQ").textContent=q;
   const r=$("#calRef");r.style.display=refHex?"block":"none";if(refHex){r.style.background=refHex;r.style.boxShadow=`0 0 30px ${refHex}`}
   $("#calAB").style.display="none";const b=$("#calBtns");b.innerHTML="";for(const[l,f,cls]of btns){const e=document.createElement("button");e.textContent=l;if(cls)e.className=cls;e.onclick=f;b.append(e)}}
@@ -552,7 +553,7 @@ function calCycle(frames,ms,label){if(cal.timer)clearInterval(cal.timer);cal.tim
   nav.innerHTML="";const mk=(t,d)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{i=(i+d+frames.length)%frames.length;show()};nav.append(b)};
   mk("◀ Back",-1);mk("Next ▶",1);show()}
 const WHITES=[["A",[1,0.70,0.94]],["B",[1,0.62,0.84]],["C",[1,0.78,1]],["D",[0.9,0.70,1]],["E",[1,0.66,0.76]]];
-function calStart(resume){if(!connected){$("#calSum").textContent="Connect to the strip first, then tap Start.";return}
+function calStart(resume){if(cal&&cal.fix)calStop();if(!connected){$("#calSum").textContent="Connect to the strip first, then tap Start.";return}
   if(resume===undefined||(resume&&resume.type))resume=true; // button click: continue if there is saved progress
   stopShow();stopAnim();stopMusic();ensureOn();wbShow=false;const g=resume?calProgGet():null;
   cal={prev:store.get("lastLook",null),order:g?g.order.slice():[],p:g?LL.normProfile(Object.assign({},prof,g.p,{})):Object.assign({},prof,{order:"RGB",gamma:[1,1,1],pts:null,loc:null}),taps:g?g.taps||0:0,t0:g?g.t0||Date.now():Date.now()};
@@ -575,6 +576,10 @@ function calWhite(){calSave("white");calShow("Step 2 of 5: white","The strip sho
 const MATCH={orange:{ref:"#FF8000",num:3,name:"orange",btns:[["More yellow",{1:1.25}],["A little more yellow",{1:1.06}],["A little more red",{1:1/1.06}],["More red",{1:0.8}],["Brighter",{0:1.1,1:1.1}],["Dimmer",{0:1/1.1,1:1/1.1}]]}, // Cam 2026-12-10 "the only thing that wasn't absolutely correct was the orange": fine steps (about 2/255 green) to land it exactly
   violet:{ref:"#9A30FF",num:4,name:"violet",btns:[["More pink",{0:1.2}],["More blue",{2:1.2,0:1/1.1}],["Brighter",{0:1.15,1:1.15,2:1.15}],["Dimmer",{0:1/1.15,1:1/1.15,2:1/1.15}]]},
   dim:{ref:"#8A4A1E",num:5,name:"brown",btns:[["More yellow-brown",{1:1.25,0:0.92}],["More red",{1:0.8,0:1/0.92}],["Brighter",{0:1.2,1:1.2,2:1.2}],["Dimmer",{0:1/1.2,1:1/1.2,2:1/1.2}]]}};
+// Fix white (Cam 2026-12-10: "that white color on the screen does not match the white color on the bar ... more blue ... I know
+// that I did not choose that color"): MEASURED his saved white was 230,237,227 (hand sliders) instead of his pick E 255,168,194.
+// Fine steps (6%, >= 2/255), plus one tap back to his Match-my-strip pick E. Other colors are held (holdOthers).
+MATCH.white={ref:"#FFFFFF",num:2,name:"white",btns:[["Back to my white (E)",()=>[255,168,194]],["Less blue",{2:1/1.06}],["More blue",{2:1.06}],["Less green",{1:1/1.06}],["More green",{1:1.06}],["Less red",{0:1/1.06}],["More red",{0:1.06}]]};
 const MATCH_NEXT={orange:"violet",violet:"dim",dim:null};
 function ptsOf(p){return[0,1,2].map(c=>((p.pts&&p.pts[c])||[]).map(k=>k.slice()))}
 function knotNudge(p,c,x,f){const pts=ptsOf(p),m0=LL.curveM(LL.normProfile(p).pts?LL.normProfile(p).pts[c]:null,x),i=pts[c].findIndex(k=>Math.abs(Math.log(k[0]/x))<0.05);
@@ -592,7 +597,7 @@ function calMatch(step){const M=MATCH[step],lin=LL.hexLin(M.ref);if(cal.timer)cl
   // brown as curve points (it shares orange's hue, so only its level may differ). No dead end until a channel hits 0.
   const logical=P=>{const o=LL.toPWM(lin,P),v=[0,0,0];[0,1,2].forEach(i=>{v["RGB".indexOf(P.order[i])]=o[i]});return v};
   const nudge=(fs,label)=>()=>{const P0=LL.normProfile(cal.p),b=logical(P0);
-    let T=[0,1,2].map(c=>{const v=b[c],f=fs[c];if(!f||!(lin[c]>0))return v;if(v===0&&f<1)return 0;return f>1?Math.max(v+2,v*f):Math.max(0,Math.min(v-1,v*f))});
+    let T=typeof fs==="function"?fs(b).slice():[0,1,2].map(c=>{const v=b[c],f=fs[c];if(!f||!(lin[c]>0))return v;if(v===0&&f<1)return 0;return f>1?Math.max(v+2,v*f):Math.max(0,Math.min(v-1,v*f))});
     const mx=Math.max(...T);if(mx>255)T=T.map(v=>v*255/mx);
     let P=P0;
     {const ml=Math.max(...lin),at=lin.map(v=>v/ml),lv=step==="dim"?ml:undefined,loc=(P0.loc||[]).map(L=>Object.assign({},L,{at:L.at.slice(),m:L.m.slice()}));
@@ -600,7 +605,7 @@ function calMatch(step){const M=MATCH[step],lin=LL.hexLin(M.ref);if(cal.timer)cl
       if(!L){L={at,m:[1,1,1]};if(lv)L.lv=lv;loc.push(L)}const raw=LL.rawPWM(lin,P0);for(let c=0;c<3;c++)if(raw[c]>0&&T[c]!==b[c])L.m[c]*=Math.max(T[c],0.4)/raw[c];P=LL.normProfile(Object.assign({},P0,{loc}))}
     if(cal.fix&&cal.keep)P=holdOthers(P,cal.keep,step);
     const now=logical(P);if(now.every((v,i)=>Math.abs(v-b[i])<1)){$("#calQ").textContent="\""+label+"\" can't go further: the strip is already at the end of that direction for this color. Try another button, or tap Matches.";return}
-    cal.p=P;cal.taps++;calSave(step);show(true)};
+    cal.p=P;cal.taps++;calSave(step);show(true);if(/can't go further/.test($("#calQ").textContent))$("#calQ").textContent="Tap the buttons until the strip looks like this "+M.name+" on the screen. Tap Matches when it looks the same."}; // an old "can't go further" note must not stay up after a tap that worked (MEASURED on Cam's phone 17:27)
   calShow(`Step ${M.num} of 5: ${M.name}`,`Tap the buttons until the strip looks like this ${M.name} on the screen. Every tap changes the strip (it blinks dark when it does). Tap Matches when it looks the same.`,M.ref,
     M.btns.map(([l,fs])=>[l,nudge(fs,l)]).concat([["Undo my taps",()=>{cal.p=JSON.parse(JSON.stringify(cal.start));calSave(step);show(true)}],
       ["✓ Matches",()=>{cal.taps++;if(cal.fix)return calFixDone(step);const n=MATCH_NEXT[step];n?calMatch(n):calDone()},"primary"],["Cancel",calStop]]));
@@ -626,23 +631,27 @@ function holdOthers(P,keep,skip){for(let pass=0;pass<4;pass++){let moved=false;c
   if(!moved)break}return P}
 function calFix(step){if(!connected){$("#calSum").textContent="Connect to the strip first, then tap Fix.";return}
   if(cal)calStop();stopShow();stopAnim();stopMusic();ensureOn();wbShow=false;
-  cal={prev:store.get("lastLook",null),order:prof.order.split(""),p:LL.normProfile(JSON.parse(JSON.stringify(prof))),taps:0,t0:Date.now(),fix:step,fixStart:JSON.parse(JSON.stringify(prof)),keep:holdBytes(LL.normProfile(prof))};
+  cal={prev:store.get("lastLook",null),order:prof.order.split(""),p:LL.normProfile(JSON.parse(JSON.stringify(prof))),taps:0,t0:Date.now(),fix:step,fixStart:JSON.parse(JSON.stringify(prof)),keep:holdBytes(LL.normProfile(prof))};store.set("fixStart",{step,p:cal.fixStart,at:Date.now()});
   send(CMD.bri(80));log("fix one color: "+step);calMatch(step);$("#calStep").textContent="Fix "+MATCH[step].name+" (your other colors stay as they are)"}
 function calFixDone(step){const P=LL.normProfile(Object.assign({},cal.p,{src:"calibrated",at:new Date().toISOString().slice(0,10)})),b=LL.toPWM(LL.hexLin(MATCH[step].ref),P);
-  saveProf(P);cal.fixed=true;if(cal.timer)clearInterval(cal.timer);log("fix "+step+": saved, strip "+MATCH[step].name+" = "+b.join(","));
+  saveProf(P);cal.fixed=true;try{localStorage.removeItem("ll_fixStart")}catch(e){}fixUndoUI();if(cal.timer)clearInterval(cal.timer);log("fix "+step+": saved, strip "+MATCH[step].name+" = "+b.join(","));
   calShow("Saved","Saved. Your "+MATCH[step].name+" is now red "+b[0]+", green "+b[1]+", blue "+b[2]+" on the strip, and every theme uses it. White and your other colors did not change.",MATCH[step].ref,
     [["Done",()=>{calStop();$("#calSum").textContent=calSummary()},"primary"],["Fix it again",()=>calFix(step)]]);last="";out(LL.hexLin(MATCH[step].ref),P)}
-$("#calFixOrange").onclick=()=>calFix("orange");$("#calFixViolet").onclick=()=>calFix("violet");$("#calFixBrown").onclick=()=>calFix("dim");
+function fixUndoUI(){const g=store.get("fixStart",null),row=$("#calFixRow");if(!row)return;let u=$("#calFixUndo");
+  if(g&&!cal){if(!u){u=document.createElement("button");u.id="calFixUndo";row.append(u)}u.textContent="Undo the unfinished "+(MATCH[g.step]?MATCH[g.step].name:"color")+" fix";
+    u.onclick=()=>{saveProf(g.p);try{localStorage.removeItem("ll_fixStart")}catch(e){}log("unfinished fix undone");u.remove();$("#calSum").textContent=calSummary()}}else if(u&&!g)u.remove()}
+setTimeout(fixUndoUI,0);
+$("#calFixWhite").onclick=()=>calFix("white");$("#calFixOrange").onclick=()=>calFix("orange");$("#calFixViolet").onclick=()=>calFix("violet");$("#calFixBrown").onclick=()=>calFix("dim");
 $("#calStart").onclick=()=>calStart(true);calResumeUI();
 try{log("profile at start: "+(prof.src||"?")+", gain "+prof.gain.map(g=>Math.round(g*100)).join("/")+", white "+LL.toPWM([1,1,1],prof).join(",")+", orange "+LL.toPWM(LL.hexLin("#FF8000"),prof).join(",")+", violet "+LL.toPWM(LL.hexLin("#9A30FF"),prof).join(",")+", brown "+LL.toPWM(LL.hexLin("#8A4A1E"),prof).join(",")+", fixes "+((prof.loc||[]).length))}catch(e){}
 function showNameBox(){$("#nickIn").value=nick();$("#hwRow").hidden=!hwName}
 $("#nickSave").onclick=()=>{const v=$("#nickIn").value.trim().slice(0,20)||"Halo";store.set("stripName",v);$("#nickIn").value=v;if(connected)setStatus("Connected: "+v,true);log("strip name: "+v)};
-$("#hwRename").onclick=async()=>{if(!hwName)return;const v=nick();try{await withTimeout(hwName.writeValue(new TextEncoder().encode(v)),WRITE_TIMEOUT,"rename");$("#nickNote").textContent="Sent \""+v+"\" to the strip's chip. Turn the strip off and on at the plug; if Chrome's connect list then shows "+v+", it worked.";log("chip rename sent: "+v)}catch(e){$("#nickNote").textContent="The strip refused the new name ("+e.message+"). Light Lab still shows "+v+".";log("chip rename failed: "+e.message)}};
+$("#hwRename").onclick=async()=>{if(!hwName)return;const v=$("#nickIn").value.trim().slice(0,20)||nick();store.set("stripName",v);try{await withTimeout(hwName.writeValue(new TextEncoder().encode(v)),WRITE_TIMEOUT,"rename");$("#nickNote").textContent="Sent \""+v+"\" to the strip's chip. Turn the strip off and on at the plug; if Chrome's connect list then shows "+v+", it worked.";log("chip rename sent: "+v)}catch(e){$("#nickNote").textContent="The strip refused the new name ("+e.message+"). Light Lab still shows "+v+".";log("chip rename failed: "+e.message)}};
 showNameBox();$("#calSum").textContent=calSummary();calResumeUI();
 
 // ===== dock =====
 $("#connect").onclick=()=>connect(false);$("#retry").onclick=()=>connect(false);$("#scanAll").onclick=()=>connect(true);$("#helpClose").onclick=()=>$("#help").hidden=true;
-$("#pwr").onclick=()=>{if(!connected){log("not connected: tap Connect first");checkLink("power tap")}
+$("#pwr").onclick=()=>{if(!connected){log("not connected: tap Connect first");checkLink("power tap");setStatus("Not connected: power not changed. Tap Connect.");return}
   if(powered){stopShow();stopAnim();stopMusic();pending=null;send(CMD.off());setPow(false);$("#now").textContent="Off"}else{send(CMD.on());setPow(true);last="";applyBri(true);resumeLook()}};
 let bt,bLast=0;$("#bri").oninput=e=>{const now=Date.now();if(now-bLast>=80){bLast=now;applyBri()}clearTimeout(bt);bt=setTimeout(()=>{applyBri();store.set("bri",+e.target.value)},60)};
 // OLED battery saver: black screen while the wake lock keeps the page (and the lights) running
@@ -753,6 +762,7 @@ if(NATIVE){
       call("config",{show:{items,min:+$("#showMin").value,shuffle:$("#showShuffle").checked}});$("#now").textContent="▶ Show: "+list.length+" favorites";
       log("show: "+list.length+" themes, keeps running with the app closed")};go()};
   $("#showBtn").onclick=()=>nativeShow?stopShow():startShow();
+  $("#showMin").onchange=$("#showShuffle").onchange=()=>{if(nativeShow){startShow();log("show: new setting applied")}};
   applyBri=function(){call("bri",{v:+$("#bri").value})};
   connect=async function(all){call("connect",{all:!!all,rescan:!!all});setStatus(all?"Looking for every strip nearby…":"Connecting…")};
   handOff=function(){const cm=chipMode(current);if(!cm)return false;send(CMD.mode(cm[0]));send(CMD.speed(modeSpeed(cm[0])));log("strip chip: "+cm[1]);return true};
