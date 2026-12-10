@@ -679,7 +679,7 @@ if(NATIVE){
   document.addEventListener("click",e=>{if(e.target&&e.target.closest&&(e.target.closest("#mood")||e.target.id==="useLoc"))setTimeout(pushConfig,400)});
   setInterval(()=>{if(!document.hidden)pushConfig()},60000);
   // what the strip is really doing, from the service (the swatch shows the very bytes sent)
-  let lastLog="",needAt=0,kmap=null,lastO={};
+  let lastLog="",needAt=0,kmap=null,lastO={},lastTheme=null;
   const keyMap=()=>{if(!kmap){kmap={};for(const th of THEMES)kmap[keyOf(th.id,th.r,th.x,th.nt||th.ev?JSON.stringify([th.nt,th.ev]):"")]=th}return kmap};
   function poll(){if(document.hidden)return;let o;try{o=JSON.parse(NATIVE.info())}catch(e){return}
     if(!o.service){setStatus("Starting the lights service…");return}
@@ -691,6 +691,9 @@ if(NATIVE){
     lastO=o;$("#sleepLeft").textContent=o.sleepLeft>0?Math.ceil(o.sleepLeft/60000)+" min left":"";$("#sleepBtn").textContent=o.sleepLeft>0?"Cancel sleep timer":"Fade out & turn off";
     if(nativeShow!==!!o.show){nativeShow=!!o.show;$("#showBtn").textContent=nativeShow?"Stop show":"Start show"}
     if(!o.powered)$("#now").textContent="Off";else if(o.mode==="theme"&&o.theme&&!($("#now").textContent||"").includes(o.theme))$("#now").textContent="▶ "+o.theme;
+    // the highlighted card always matches what the strip is really playing (show, schedule, a tap that missed)
+    if(o.theme!==lastTheme){lastTheme=o.theme;const on=o.mode==="theme"?o.theme:"";document.querySelectorAll(".card").forEach(c=>{const n=c.querySelector(".nm");c.classList.toggle("on",!!on&&!!n&&n.textContent===on)});
+      const th=on&&THEMES.find(t=>t.n===on);if(th&&(!current||current.n!==on)){current=th;showDetail(th)}}
     if(Q.length>2&&!/^Preparing/.test($("#now").textContent))$("#now").textContent="Preparing themes… "+qDone+" of "+qJobs;
     // the service lists themes it may play without all their frames (after a restart, a new strip profile...): render them now
     if(o.need&&o.need.length&&!Q.length&&Date.now()-needAt>5000){needAt=Date.now();const map=keyMap();for(const k of o.need){const th=map[k];if(th)ensure(th,null)}}
