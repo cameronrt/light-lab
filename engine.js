@@ -206,6 +206,12 @@ const LL = (() => {
         if (t - s.t0 > on + s.gap) { s.t0 = t; s.i++; s.gap = rnd(minGap, Math.max(minGap, P.gapMax ?? 0.8)); }
         return t - s.t0 < on ? P.cols[s.i % P.cols.length] : BLACK;
       }
+      if (P.burst && P.fast) { // light-bar bursts (Cam 2026-12-10 "the police one still did not work"): each color flashes `burst`
+        // times fast, then the next color: red-red-red, blue-blue-blue. Whole frames: on/off >= 2 frames (100 ms) so the strip's
+        // ~16-20 writes/s show every flash. Needs "Allow fast strobe" (5 flashes/s); without it the capped alternation below runs.
+        const q = GRID.q > 0 ? GRID.q : 0.05, fi = Math.floor(t / q + 1e-6), onF = Math.max(2, Math.round((P.on || 0.1) / q)), offF = Math.max(2, Math.round((P.off || 0.1) / q)),
+          gapF = Math.max(offF, Math.round((P.gap ?? 0.15) / q)), lit = P.burst * (onF + offF) - offF, side = lit + gapF, k = fi % (side * P.cols.length), ci = Math.floor(k / side), w = k % side;
+        return w < lit && w % (onF + offF) < onF ? P.cols[ci] : BLACK; }
       const r = Math.min(P.rate, P.fast ? 12 : 3), per = 1 / r;
       if (GRID.q > 0) { // Cam 2026-12-10 "police strobe used to work": banks play at 20 frames/s, and a 0.08 s flash landed on 1 OR 2
         // frames (MEASURED), so flashes stuttered. Snap to whole frames: each flash >= 2 frames (100 ms), the period a whole number

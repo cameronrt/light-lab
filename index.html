@@ -336,7 +336,7 @@ async function autoReconnect(){if(NATIVE)return;try{if(!navigator.bluetooth?.get
 // stable ids (name+vendor). v1 used index ids "t{i}_{slug}" -> migrate saved favorites / last / schedule once.
 // Cam 2026-12-10: "I'm really not a fan of the awareness ones" -> the whole Causes category is hidden (data kept in themes.js; remove the category from HIDDEN_CATS to bring it back)
 const HIDDEN_CATS=["🎗 Causes"];
-const THEMES=THEME_DATA.filter(t=>!HIDDEN_CATS.includes(t.c)).map(t=>{const r=LL.recipe(t);return Object.assign(t,{r,tags:(t.n+" "+t.c+" "+t.v+" "+t.tr+" "+(t.ref||"")).toLowerCase()})});
+const THEMES=THEME_DATA.filter(t=>!HIDDEN_CATS.includes(t.c)).map(t=>{const r=LL.recipe(t);t.rBase=r;t.rFast=t.rf?LL.recipe(Object.assign({},t,{r0:t.rf})):null;return Object.assign(t,{r,tags:(t.n+" "+t.c+" "+t.v+" "+t.tr+" "+(t.ref||"")).toLowerCase()})});
 const migrateId=id=>{const m=/^t(\d+)_/.exec(id||"");return m&&typeof THEME_V1_IDS!=="undefined"&&THEME_V1_IDS[+m[1]]?THEME_V1_IDS[+m[1]]:id};
 if(!store.get("idv2",false)){store.set("favs",store.get("favs",[]).map(migrateId));["last","schTheme"].forEach(k=>{const v=store.get(k);if(v)store.set(k,migrateId(v))});store.set("idv2",true)}
 // v3: cut/merged themes map to their closest replacement so no favorite disappears (idempotent; runs every load)
@@ -370,7 +370,8 @@ function moodNow(){if(moodSel!=="auto")return moodSel;const now=new Date(),{rise
   if(h>=22||now<rise)return"night";if(now>=new Date(+set-20*60000))return"evening";return"day"}
 const CALM={call:"fade",burst:"stars",huechase:"progression",strobe:"breathe",arcade:"fade",fireworks:"stars",random:"fade",chase:"fade",passby:"fade",march:"fade",streak:"comet",bolt:"seqfade",takeover:"fade",spooky:"breathe",charge:"breathe",portal:"breathe",alphabet:"fade",stacker:"fade"};
 // v3: each theme can carry its own designed Night (nt) / Evening (ev) version; the generic calm-down rules cover the rest
-function moodRecipe(r,mo,th){if(th&&th[mo==="night"?"nt":mo==="evening"?"ev":"_"]){const R=Object.assign({},r,th[mo==="night"?"nt":"ev"]);R.ov=R.ov||[];if(mo==="night"){R.ov=R.ov.filter(o=>o!=="lightning"&&o!=="burst3")}return R}
+function moodRecipe(r,mo,th){if(r&&r.keepPace)return Object.assign({},r); // keepPace: effects defined by their rhythm (Police) are not slowed or calmed by Evening/Night
+  if(th&&th[mo==="night"?"nt":mo==="evening"?"ev":"_"]){const R=Object.assign({},r,th[mo==="night"?"nt":"ev"]);R.ov=R.ov||[];if(mo==="night"){R.ov=R.ov.filter(o=>o!=="lightning"&&o!=="burst3")}return R}
   const R=Object.assign({},r);
   if(mo==="night"&&CALM[R.m]){if(th&&R.m!=="strobe"&&th.x.filter(x=>x.toUpperCase()!=="#000000").length===1){R.m="breathe";R.per=7;R.depth=0.5;R.ov=[];return R}R.m=CALM[R.m];R.hold=Math.max(R.hold||2,3);R.fade=Math.max(R.fade||1.5,2.5);R.per=Math.max(R.per||5,6);R.irregular=false;R.ov=(R.ov||[]).filter(o=>o!=="lightning")}
   if(mo==="night"&&R.m==="timeline")R.seq=R.seq.map(g=>[g[0],g[1],Math.max(g[2]||0,Math.min(g[1]*0.5,0.6)),g[3],g[4]].filter(v=>v!==undefined)); // soften hard cuts
@@ -436,6 +437,9 @@ function showDetail(th){const d=$("#detail");d.style.display="block";
   const [a,b,c]=$("#detailBody").querySelectorAll("div");a.textContent=th.n;b.textContent=(th.v==="Light Lab"?"Light Lab original":th.v==="Mine"?"Your theme":th.v+(th.lab==="G"?" (designer pick)":""))+" · "+motionLabel(th.r);
   c.textContent=(th.tr||"")+(th.ref?"  Based on: "+th.ref:"");$("#celBtn").onclick=startCelebrate;const fb=$("#favNow");
   const cm=chipMode(th);if(cm){const cb=document.createElement("button");cb.textContent="Run on strip chip ("+cm[1]+")";cb.title="Smoothest possible fade, no Bluetooth jitter, keeps going if the phone sleeps (uses the strip's own colors)";cb.onclick=()=>{if(current!==th)play(th);handOff()};fb.parentNode.append(cb)}
+  if(th.r&&th.r.burst&&!store.get("fast",false)){const fb2=document.createElement("button");fb2.textContent="Real light-bar look (turn on fast flashing)";let armed=false; // Police: bursts need > 3 flashes/s
+    fb2.onclick=()=>{if(!armed){armed=true;fb2.textContent="This flashes about 5 times a second. Skip it if flashing light bothers you. Tap again to turn it on.";setTimeout(()=>{armed=false;fb2.textContent="Real light-bar look (turn on fast flashing)"},6000);return}
+      const cb=$("#fastStrobe");cb.checked=true;cb.dispatchEvent(new Event("change"));log("fast strobe on (from "+th.n+")");fb2.remove()};fb.parentNode.append(fb2)}
   if(store.get("custom",[]).some(c=>c.id===th.id)){const del=document.createElement("button");del.textContent="Delete this theme";let armed=false; // audit #33
     del.onclick=()=>{if(!armed){armed=true;del.textContent="Tap again to delete "+th.n;setTimeout(()=>{armed=false;del.textContent="Delete this theme"},4000);return}
       store.set("custom",store.get("custom",[]).filter(c=>c.id!==th.id));const i=THEMES.indexOf(th);if(i>=0)THEMES.splice(i,1);favs.delete(th.id);saveFavs();if(current===th)stopAnim();$("#detail").style.display="none";renderChips();renderAll();log("deleted "+th.n)};
@@ -520,8 +524,10 @@ $("#music").onclick=()=>audio?stopMusic():startMusic().catch(e=>log("mic: "+e.me
 function ensureOn(){if((connected||NATIVE)&&!powered){send(CMD.on());setPow(true);applyBri(true)}}
 $("#wbTest").onclick=()=>{stopShow();stopAnim();ensureOn();last="";out([1,1,1]);wbShow=true;$("#now").textContent="Calibration white"};
 $("#wbReset").onclick=()=>{saveProf(LL.DEFAULT_PROFILE);["wbR","wbG","wbB"].forEach(k=>store.set(k,$("#"+k).value));$("#calSum").textContent=calSummary()};
-$("#fastStrobe").checked=store.get("fast",false);$("#fastStrobe").onchange=e=>{store.set("fast",e.target.checked);THEMES.forEach(t=>t.r.fast=e.target.checked);if(current)play(current)};
-THEMES.forEach(t=>t.r.fast=store.get("fast",false));
+// rf = a theme's fast version (2026-12-10 realism audit: e.g. Pokémon Thunderbolt crackle, Star Power colour cycling), used only with "Allow fast strobe"
+const setFast=on=>THEMES.forEach(t=>{if(t.rBase){t.r=on&&t.rFast?t.rFast:t.rBase}t.r.fast=on});
+$("#fastStrobe").checked=store.get("fast",false);$("#fastStrobe").onchange=e=>{store.set("fast",e.target.checked);setFast(e.target.checked);if(current)play(current)};
+setFast(store.get("fast",false));
 $("#chipHide").checked=store.get("chipHide",true);$("#chipHide").onchange=e=>store.set("chipHide",e.target.checked);
 
 // ===== "Match my strip" calibration wizard (<= 10 taps, ~60-90 s) =====
