@@ -79,22 +79,29 @@
 <header>
   <div class="hrow">
     <div id="swatch"></div>
-    <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="hint">Close Lotus Lantern first: the strip talks to one app at a time.</div><div id="now"></div></div>
+    <div style="flex:1;min-width:0"><h1>Light Lab</h1><div id="status">Not connected</div><div id="hint">Only one app can hold the strip at a time: close any other Light Lab or light app.</div><div id="now"></div></div>
     <button id="connect" class="primary">Connect</button>
   </div>
   <div class="mood" id="mood"></div>
   <nav id="nav"></nav>
 </header>
 <main>
+  <section id="appGate" class="helpbox" hidden>
+    <h2>📲 Open the Light Lab app</h2>
+    <p class="note">This is the old Chrome copy of Light Lab. Your lights can only listen to one app at a time, and the Light Lab app is the one that keeps them working with the screen off. Tap the big button to switch to it.</p>
+    <div class="row"><button id="gateOpen" class="primary">Open the Light Lab app</button><button id="gateWeb">Keep using this Chrome copy</button></div>
+    <p class="note">Nothing happened when you tapped? Then the app isn't on this phone: tap "Keep using this Chrome copy".</p>
+  </section>
   <p id="nobt" class="warn" hidden>This browser can't use Bluetooth. Open Light Lab in Chrome on Android, or Chrome on a Mac.</p>
 
   <section id="help" class="helpbox" hidden>
     <h2>Can't find your strip?</h2>
     <ol>
-      <li><b>Close Lotus Lantern</b> and any other light app: open Recents (the ||| button) and swipe it away. The strip only talks to one app at a time, and while another app holds it, it's invisible to everyone else.</li>
+      <li><b>Close the other Light Lab and any other light app</b> (Lotus Lantern, the Chrome copy of Light Lab): open Recents (the ||| button) and swipe it away. The strip only talks to one app at a time, and while another app holds it, it's invisible to everyone else.</li>
       <li>Make sure the strip has power (if its remote can turn it on, it's powered).</li>
       <li>Stand within about 30 feet of the strip.</li>
     </ol>
+    <p class="note" id="backToAppRow" hidden><a href="#" id="backToApp">Switch back to the Light Lab app</a></p>
     <div class="row"><button id="retry" class="primary">Scan again</button><button id="scanAll">Show every nearby device</button><button id="helpClose">Hide</button></div>
     <p class="note" id="helpWhy"></p>
   </section>
@@ -202,6 +209,14 @@ try{const L0=localStorage.getItem("ll_log");if(L0&&$("#log"))$("#log").textConte
 const setStatus=(t,ok)=>{$("#status").textContent=t;$("#status").classList.toggle("ok",!!ok)};
 // Light Lab phone app (2026-12-10): when this page runs inside the app, window.LLNative is the lights service that keeps playing with the screen off
 const NATIVE=(typeof window.LLNative==="object"&&window.LLNative)||null;
+// 2026-12-11 reconnect audit (Cam: "bugged when it comes to reconnecting"). MEASURED on his phone: the Chrome copy of
+// Light Lab (a Chrome shortcut app from 2026-12-05) was opened at 5:42 AM while the phone app held the strip, and sat on
+// "Reconnecting…" with a hint blaming Lotus Lantern. On Android the browser copy now hands over to the phone app instead of
+// fighting it; if the app isn't installed, Chrome follows the fallback link (?app=missing) and the browser copy works as before.
+const ANDROID_WEB=!NATIVE&&/Android/i.test(navigator.userAgent);
+const APP_URL="intent://open#Intent;scheme=lightlab;package=com.aios.lightlab;S.browser_fallback_url="+encodeURIComponent(location.origin+location.pathname+"?app=missing")+";end";
+if(ANDROID_WEB&&/[?&]app=missing/.test(location.search))store.set("noApp",Date.now()); // the app isn't on this phone: expires after a day, so installing it later brings the handover back
+var APP_GATE=ANDROID_WEB&&!/[?&]app=missing/.test(location.search)&&!(Date.now()-(+store.get("noApp",0)||0)<86400000)&&!store.get("useBrowser",false);
 let wbShow=false; // "Show white" is what the strip shows (fine-tune sliders then update it live)
 let dev=null,chr=null,pending=null,connected=false,powered=(()=>{try{return JSON.parse(localStorage.getItem("ll_powered")??"true")!==false}catch(e){return true}})(),want=false,last="",attaching=false;
 // ===== Bluetooth link (rewritten 2026-12-06 after Cam: "everything's on a huge delay", "says connected but it isn't") =====
@@ -309,7 +324,7 @@ async function doAttach(d){attaching=true;try{
   if(powered&&current){last="";}else if(powered&&!current)resumeLook()}
   catch(e){chr=null;connected=false;throw e}
   finally{attaching=false}}
-async function connect(all){if(!navigator.bluetooth){$("#nobt").hidden=false;return}
+async function connect(all){if(APP_GATE){showGate();log("opening the Light Lab phone app");location.href=APP_URL;return}if(!navigator.bluetooth){$("#nobt").hidden=false;return}
   if(connected){checkLink("tap");log("already connected to "+nick());return}
   // same strip as before: reconnect without the chooser (4 s cap so the tap still counts for the chooser if it fails)
   if(dev&&!reconnecting&&!all){want=true;try{await withTimeout(attach(dev),4000,"quick reconnect");if(connected)return}catch(e){log("quick reconnect failed: "+e.message)}}
@@ -323,9 +338,9 @@ let kick=null;const nap=ms=>new Promise(r=>{kick=r;setTimeout(r,ms)});
 async function reconnect(){if(reconnecting||!dev)return;reconnecting=true;setStatus("Reconnecting…");showConn();
   // keep trying for as long as the app is open (strip on a wall switch can come back hours later); first tries are fast
   for(let i=0;want&&!connected;i++){if(i)await nap(Math.min(400*i,5000));if(connected||!want)break;if(document.hidden){await nap(2000);i=0;continue}
-    try{await attach(dev)}catch(e){if(i<5||i%10===0)log("retry "+(i+1)+": "+e.message);if(i===3)setStatus("Reconnecting… (if it keeps failing: close the Lotus Lantern app, it holds the strip)")}}
-  reconnecting=false;showConn();if(!connected){setStatus("Disconnected — tap Connect");showHelp("Lost the strip and couldn't get it back. If Lotus Lantern was opened, close it, then tap Scan again.")}}
-async function autoReconnect(){if(NATIVE)return;try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();if(!ds.length)return;log("saved strip found");
+    try{await attach(dev)}catch(e){if(i<5||i%10===0)log("retry "+(i+1)+": "+e.message);if(i===3)setStatus("Reconnecting… (if it keeps failing: is the Light Lab app or another light app open? Close it, it holds the strip)")}}
+  reconnecting=false;showConn();if(!connected){setStatus("Disconnected — tap Connect");showHelp("Lost the strip and couldn't get it back. If another Light Lab or light app is open, close it, then tap Scan again.")}}
+async function autoReconnect(){if(NATIVE||APP_GATE)return;try{if(!navigator.bluetooth?.getDevices)return;const ds=await navigator.bluetooth.getDevices();if(!ds.length)return;log("saved strip found");
     try{await attach(ds[0]);return}catch(e){log("direct reconnect failed: "+e.message)}
     // Chrome often needs to "see" the strip advertise before a remembered device can connect
     if(ds[0].watchAdvertisements){const ac=new AbortController();ds[0].addEventListener("advertisementreceived",async()=>{ac.abort();try{await attach(ds[0])}catch(e){log("reconnect: "+e.message)}},{once:true});
@@ -722,6 +737,13 @@ document.addEventListener("visibilitychange",()=>{
   takeBack();wakeSync();last="";if(kick)kick();checkLink("back on screen")});
 $("#useLoc").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{store.set("geo",[+p.coords.latitude.toFixed(2),+p.coords.longitude.toFixed(2)]);showSun();renderMood();log("location saved for sunset")},e=>log("location: "+e.message)):log("no location on this browser");
 showSun();
+// app gate (2026-12-11): decide before any Bluetooth starts, so the browser copy never grabs the strip from the phone app
+function showGate(){$("#appGate").hidden=false;$("#hint").hidden=true;setStatus("Use the Light Lab app for your strip");$("#connect").textContent="Open app";$("#appGate").scrollIntoView({block:"start"})}
+$("#gateOpen").onclick=()=>{log("opening the Light Lab phone app");location.href=APP_URL};
+$("#gateWeb").onclick=()=>{store.set("useBrowser",true);log("using the browser copy (chosen)");location.reload()};
+if(ANDROID_WEB&&store.get("useBrowser",false))$("#backToAppRow").hidden=false;
+$("#backToApp").onclick=e=>{e.preventDefault();store.set("useBrowser",false);store.set("noApp",0);location.href=APP_URL};
+if(APP_GATE){showGate();setTimeout(()=>{try{location.href=APP_URL}catch(e){}},400)} // straight into the app when Chrome allows it; else the button
 renderMood();renderChips();renderLab();renderAll();showTab(store.get("tab","home"));autoReconnect();
 if(!NATIVE&&store.get("want",false)&&!navigator.bluetooth?.getDevices)setStatus("Tap Connect to relink your strip (one tap)");
 if(!NATIVE&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
