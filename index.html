@@ -372,6 +372,7 @@ function moodNow(){if(moodSel!=="auto")return moodSel;const now=new Date(),{rise
 const CALM={call:"fade",burst:"stars",huechase:"progression",strobe:"breathe",arcade:"fade",fireworks:"stars",random:"fade",chase:"fade",passby:"fade",march:"fade",streak:"comet",bolt:"seqfade",takeover:"fade",spooky:"breathe",charge:"breathe",portal:"breathe",alphabet:"fade",stacker:"fade"};
 // v3: each theme can carry its own designed Night (nt) / Evening (ev) version; the generic calm-down rules cover the rest
 function moodRecipe(r,mo,th){if(r&&r.keepPace)return Object.assign({},r); // keepPace: effects defined by their rhythm (Police) are not slowed or calmed by Evening/Night
+  if(mo==="night"&&r&&r.tp){const D={party:"lively",lively:"ambient",ambient:"calm",calm:"calm"},n=D[r.tp.tier]||r.tp.tier;r=Object.assign({},r,{tp:n==="lively"?{tier:n,bf:r.tp.bf||16}:{tier:n}})} // R5: Night steps one tempo tier down (party->lively->ambient->calm)
   if(th&&th[mo==="night"?"nt":mo==="evening"?"ev":"_"]){const R=Object.assign({},r,th[mo==="night"?"nt":"ev"]);R.ov=R.ov||[];if(mo==="night"){R.ov=R.ov.filter(o=>o!=="lightning"&&o!=="burst3")}return R}
   const R=Object.assign({},r);
   if(mo==="night"&&CALM[R.m]){if(th&&R.m!=="strobe"&&th.x.filter(x=>x.toUpperCase()!=="#000000").length===1){R.m="breathe";R.per=7;R.depth=0.5;R.ov=[];return R}R.m=CALM[R.m];R.hold=Math.max(R.hold||2,3);R.fade=Math.max(R.fade||1.5,2.5);R.per=Math.max(R.per||5,6);R.irregular=false;R.ov=(R.ov||[]).filter(o=>o!=="lightning")}
@@ -745,7 +746,7 @@ let nativeShow=false;
 if(NATIVE){
   $("#appMove").hidden=true;$("#chipHide").closest(".row").hidden=true;
   const call=(op,a)=>NATIVE.call(op,JSON.stringify(a||{}));
-  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b3"; // b2 (2026-12-10): strobe snapped to the frame grid + whiteness-weighted white balance: old banks re-render
+  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b4"; // b4 (2026-12-11): R5 tempo tiers, steps snapped to each theme's beat grid. // b2 (2026-12-10): strobe snapped to the frame grid + whiteness-weighted white balance: old banks re-render
   const H=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
   const keyOf=(id,r,x,extra)=>"b"+ENGINE_V+"_"+H([id,JSON.stringify(r),(x||[]).join(","),JSON.stringify(prof),!!(r&&r.fast),extra||""].join("|"))+H(id+"~"+JSON.stringify(r));
   const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};

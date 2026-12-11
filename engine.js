@@ -730,7 +730,36 @@ const LL = (() => {
     return P;
   }
   // theme -> recipe: parsed translation + explicit designer overrides (rx) where prose can't carry the score
-  const recipe = t => (t.r0 ? JSON.parse(JSON.stringify(Object.assign({ ov: [], level: 1 }, t.r0))) : Object.assign(parse(t.tr, t.x), t.rx || {})); // v3: themes carry an explicit recipe (r0)
+  const recipe0 = t => (t.r0 ? JSON.parse(JSON.stringify(Object.assign({ ov: [], level: 1 }, t.r0))) : Object.assign(parse(t.tr, t.x), t.rx || {})); // v3: themes carry an explicit recipe (r0)
+  // R5 tempo tiers (2026-12-11, tests/RESEARCH-sequencing-tempo-2026-12-10.md): t.tier calm|ambient|lively|party|ref, t.bf = beat in frames (lively)
+  const recipe = t => { const R = recipe0(t); if (t.tier && t.tier !== "ref" && !R.tp) R.tp = t.bf ? { tier: t.tier, bf: t.bf } : { tier: t.tier }; return R; };
+  const TEMPO_F = 0.05, tfr = x => Math.round(x / TEMPO_F) * TEMPO_F, TEMPO_KS = [0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16];
+  const tierBeat = tp => (tp.tier === "party" ? 0.5 : tp.tier === "lively" ? (tp.bf || 16) * TEMPO_F : 0);
+  // a change period c (s) -> the tier's grid: lively/party = whole beats (or half), ambient = 3-5 s on 0.25 s, calm = 2.5 s multiples >= 5 s
+  const tempoSnap = (c, tp, min = 0) => { if (!(c > 0)) return c; const bt = tierBeat(tp);
+    if (bt) { let best = 0; for (const k of TEMPO_KS) { if (k * bt < Math.max(min, 0.1) - 1e-9) continue; if (!best || Math.abs(Math.log(c / (k * bt))) < Math.abs(Math.log(c / (best * bt)))) best = k; } return tfr((best || TEMPO_KS[TEMPO_KS.length - 1]) * bt); }
+    if (tp.tier === "ambient") return Math.min(5, Math.max(3, Math.round(c / 0.25) * 0.25));
+    return Math.max(5, Math.round(c / 2.5) * 2.5); };
+  // timeline: step START times snap to a sub-beat grid (no drift), every step >= 2 frames, the loop = whole beats
+  const tempoSeq = (seq, tp) => { const bt = tierBeat(tp), u = bt ? bt / 4 : tp.tier === "ambient" ? 0.25 : 0.5, unit = bt || (tp.tier === "ambient" ? 1 : 2.5);
+    const st = []; let acc = 0; for (const g of seq) { st.push(acc); acc += g[1]; }
+    const ns = st.map(x => tfr(Math.round(x / u) * u)); for (let i = 1; i < ns.length; i++) ns[i] = Math.max(ns[i], tfr(ns[i - 1] + 2 * TEMPO_F));
+    let tot = tfr(Math.max(unit, Math.round(acc / unit) * unit)); while (tot < ns[ns.length - 1] + 2 * TEMPO_F - 1e-9) tot = tfr(tot + unit);
+    return seq.map((g, i) => { const o = g.slice(), d = tfr((i + 1 < ns.length ? ns[i + 1] : tot) - ns[i]); o[1] = d; if (o[2] != null) o[2] = Math.min(tfr(o[2]), d); return o; }); };
+  function tempo(R) { const tp = R.tp; if (!tp || !tp.tier || tp.tier === "ref" || R.m === "static") return; const m = R.m, n = Math.max(1, R.cols.length);
+    if (m === "fade" || m === "paint") { const h = R.hold ?? 2, f = R.fade ?? 1.5, c = h + f, c2 = tempoSnap(c, tp); R.fade = Math.max(TEMPO_F, Math.min(tfr(f * c2 / c), c2 - TEMPO_F)); R.hold = tfr(c2 - R.fade); }
+    else if (m === "jump" || m === "sequence") R.hold = tempoSnap(R.hold ?? 1.5, tp);
+    else if (m === "breathe") R.per = tp.tier === "calm" ? 10 : tempoSnap(R.per ?? 5, tp);
+    else if (["seqfade", "wave", "swing", "pulse"].includes(m)) R.per = tempoSnap(R.per ?? { seqfade: 2.5, wave: 3, swing: 3, pulse: 1 }[m], tp);
+    else if (["river", "progression", "rainbow"].includes(m)) R.per = tfr(tempoSnap((R.per ?? 20) / n, tp) * n);
+    else if (m === "passby") R.step = tempoSnap(R.step ?? 0.9, tp, 0.6);
+    else if (["chase", "comet", "huechase"].includes(m)) R.step = tempoSnap(R.step ?? 0.35, tp);
+    else if (m === "marquee") R.stepHz = 1 / tempoSnap(1 / (R.stepHz ?? 4.8), tp); // chase lamp steps on the beat
+    else if (m === "march") R.step = tempoSnap(Math.max(1.5, (R.step || 0.3) * 4), tp, 1.5) / 4; // the footstep cycle (>= 1.5 s) = whole beats
+    else if (m === "strobe") R.rate = 1 / tempoSnap(1 / (R.rate || 3), tp, 1 / 3);
+    else if (m === "timeline" && Array.isArray(R.seq)) R.seq = tempoSeq(R.seq, tp);
+    if (tierBeat(tp)) R.exact = true; // lively/party: a steady pulse (no organic drift); calm/ambient keep the gentle drift around the snapped period
+  }
 
   // ---------- player ----------
   // LEDs look best at full intensity: lift bright designer colors to full drive, keep intentionally dim
@@ -792,6 +821,7 @@ const LL = (() => {
       if (dim.length && bright.length) { R.trough = dim[0]; lin = bright; }
     }
     R.cols = lin.length ? lin : [WHITE];
+    tempo(R); // R5 beat grid (needs the final color count)
     // Round 2 method fix (judge pattern 4): navy, maroon, forest green and brown are DIM on an LED, and a dim
     // whole-room color reads as "off". In blend/step motions every palette color keeps >= 55% perceived level
     // (hue preserved). Themes that are dark on purpose (Movie night, storm skies) set dim:1.
@@ -899,6 +929,6 @@ const LL = (() => {
   const themeHexes = (r, x) => x.map((h, i) => { if (h.toUpperCase() === "#000000") return "#000000"; if (r && r.dc && r.dc[i] != null) { const c0 = hexLin(h), m = Math.max(...c0); return toSRGBHex(m > 0 ? c0.map(v => v / m * Math.pow(Math.min(r.dc[i], Math.pow(m, 1 / 2.2)), 2.2)) : c0); } const nm = namedMode(h, i, r); if (nm === "deep") return toSRGBHex(deepColor(h)); if (nm === "true") return toSRGBHex(trueColor(h));
     let c = (r && (r.tc === true || (Array.isArray(r.tc) && r.tc.includes(i)))) ? trueColor(h) : ledColor(h);
     if (r && FLOOR_M.has(r.m) && !r.dim) c = readable(c, r.minP ?? 0.55); return toSRGBHex(c); });
-  return { GRID, curveM, rawPWM, xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
+  return { GRID, tempo, tempoSnap, tempoSeq, tierBeat, recipe0, curveM, rawPWM, xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
 })();
 if (typeof module !== "undefined") module.exports = LL;
