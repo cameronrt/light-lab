@@ -219,7 +219,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const nick=()=>store.get("stripName","Halo")||"Halo";let hwName=null; // hwName: the chip's writable name characteristic, if it has one
 function setPow(v){powered=v;store.set("powered",v);if(!v){swHex="";const sw=$("#swatch");if(sw){sw.style.background="#000";sw.style.boxShadow="none"}}const b=$("#pwr");if(!b)return;b.classList.toggle("on",v);b.classList.toggle("off",!v);b.setAttribute("aria-pressed",String(v));$("#pwrTxt").textContent=v?"Lights ON":"Lights OFF"}
 const cmdKey=b=>b==="READ"?"probe":b[2]===4?"pwr":b[2]===1?"bri":b[2]===3?"mode":b[2]===2?"spd":b[2]===5?"rgb":b.join(",");
-function send(b){if(NATIVE){NATIVE.call("cmd",JSON.stringify({hex:b.map(x=>x.toString(16).padStart(2,"0")).join(""),name:($("#now").textContent||"").replace(/^▶ /,"")}));return}const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
+// audit #12 (header swatch went black during strip modes): show what the strip's own mode plays (solid for breathe/flash, a
+// gradient for multi-color jumps/fades). Every mode command passes through send(), so this covers buttons, resume and hand-off.
+const MODE_SW=(()=>{const R="#ff2a2a",G="#2aff5a",B="#2a5aff",Y="#ffe02a",C="#2affee",P="#b02aff",W="#ffffff",rb=`linear-gradient(90deg,${R},${Y},${G},${C},${B},${P})`,t3=`linear-gradient(90deg,${R},${G},${B})`;
+  return {0x87:t3,0x88:rb,0x89:t3,0x8a:rb,0x8b:R,0x8c:G,0x8d:B,0x8e:Y,0x8f:C,0x90:P,0x91:W,0x92:`linear-gradient(90deg,${R},${G})`,0x93:`linear-gradient(90deg,${R},${B})`,0x94:`linear-gradient(90deg,${G},${B})`,0x95:rb,0x96:R,0x97:G,0x98:B,0x99:Y,0x9a:C,0x9b:P,0x9c:W}})();
+function modeSwatch(code){const v=MODE_SW[code],sw=$("#swatch");if(!v||!sw)return;swHex="mode"+code;sw.style.background=v;sw.style.boxShadow=`0 0 24px ${v.startsWith("#")?v:"#888"}`}
+function send(b){if(b&&b.length>4&&b[2]===3)modeSwatch(b[3]);if(NATIVE){NATIVE.call("cmd",JSON.stringify({hex:b.map(x=>x.toString(16).padStart(2,"0")).join(""),name:($("#now").textContent||"").replace(/^▶ /,"")}));return}const k=cmdKey(b);if(cmdQ.has("probe")&&k!=="probe")cmdQ.delete("probe");if(k==="pwr"||k==="mode"||k==="rgb")pending=null; // stale animation frames never outrun a command
   cmdQ.delete(k);cmdQ.set(k,b);pump()}
 async function writeOne(b,c){c=c||chr;const d=new Uint8Array(b);
   if(ackMode&&c.writeValueWithResponse){try{return await c.writeValueWithResponse(d)}catch(e){if(/not ?support|NotSupported/i.test(e.name+" "+e.message)){ackMode=false;log("strip has no acknowledged writes; pacing at "+NR_GAP+" ms")}else throw e}}
@@ -796,8 +801,9 @@ if(NATIVE){
     connected=!!o.connected;want=!!o.want;reconnecting=!!o.connecting&&!o.connected;
     setStatus(o.connected?"Connected: "+nick():o.status,o.connected);showConn();setConnectedUI(o.connected);
     if(o.powered!==powered)setPow(o.powered);
-    briHW=o.hwBri||briHW;const hex=o.powered?LL.toSRGBHex(LL.fromPWM(o.rgb,prof).map(c=>c*briHW/100)):"#000000";
-    if(hex!==swHex){swHex=hex;const sw=$("#swatch");sw.style.background=hex;sw.style.boxShadow=o.powered?`0 0 28px ${hex}`:"none"}
+    briHW=o.hwBri||briHW;const LK=store.get("lastLook",null);if(o.powered&&o.mode==="chip"&&LK&&LK.mode&&MODE_SW[LK.mode]){if(swHex!=="mode"+LK.mode)modeSwatch(LK.mode)}else{ // audit #12: the chip is running its own mode
+    const hex=o.powered?LL.toSRGBHex(LL.fromPWM(o.rgb,prof).map(c=>c*briHW/100)):"#000000";
+    if(hex!==swHex){swHex=hex;const sw=$("#swatch");sw.style.background=hex;sw.style.boxShadow=o.powered?`0 0 28px ${hex}`:"none"}}
     lastO=o;$("#sleepLeft").textContent=o.sleepLeft>0?Math.ceil(o.sleepLeft/60000)+" min left":"";$("#sleepBtn").textContent=o.sleepLeft>0?"Cancel sleep timer":"Fade out & turn off";
     if(nativeShow!==!!o.show){nativeShow=!!o.show;$("#showBtn").textContent=nativeShow?"Stop show":"Start show"}
     if(!o.powered)$("#now").textContent="Off";else if(o.mode==="theme"&&o.theme&&!($("#now").textContent||"").includes(o.theme))$("#now").textContent="▶ "+o.theme;
