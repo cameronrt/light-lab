@@ -819,7 +819,8 @@ if(NATIVE){
   $("#appNote").textContent="You're in the phone app (version "+NATIVE.version()+"). Themes, shows, schedules, the sleep timer and Day/Evening/Night keep running with the app closed or the phone locked. A small \"Lights running\" notice stays in the notification shade while it works; it also has an off switch.";
   $("#appBattery").onclick=()=>NATIVE.batterySettings();
   document.addEventListener("change",()=>{kmap=null});
-  window.LLOnResume=()=>{poll();pushConfig()};
+  window.LLOnResume=()=>{poll();schSig="";pushConfig()}; // every return to the app re-asserts Cam's own schedule (2026-12-10: a device test's schedule stayed in the service because the deduped push never re-sent)
+  setTimeout(()=>{schSig="";pushConfig()},1500); // and once right after load, even if the page starts hidden
   setTimeout(pushConfig,1500);
   // first open: if the service has nothing playing yet, start the last theme like the web app did on connect
 }
