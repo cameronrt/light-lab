@@ -215,8 +215,10 @@ const NATIVE=(typeof window.LLNative==="object"&&window.LLNative)||null;
 // fighting it; if the app isn't installed, Chrome follows the fallback link (?app=missing) and the browser copy works as before.
 const ANDROID_WEB=!NATIVE&&/Android/i.test(navigator.userAgent);
 const APP_URL="intent://open#Intent;scheme=lightlab;package=com.aios.lightlab;S.browser_fallback_url="+encodeURIComponent(location.origin+location.pathname+"?app=missing")+";end";
-if(ANDROID_WEB&&/[?&]app=missing/.test(location.search))store.set("noApp",Date.now()); // the app isn't on this phone: expires after a day, so installing it later brings the handover back
-var APP_GATE=ANDROID_WEB&&!/[?&]app=missing/.test(location.search)&&!(Date.now()-(+store.get("noApp",0)||0)<86400000)&&!store.get("useBrowser",false);
+const TAPPED=(()=>{try{return sessionStorage.getItem("ll_appTap")==="1"}catch(e){return false}})();
+if(ANDROID_WEB&&/[?&]app=missing/.test(location.search)&&TAPPED)store.set("noApp2",Date.now()); // our tap found no app: expires after a day
+var APP_GATE=ANDROID_WEB&&!(Date.now()-(+store.get("noApp2",0)||0)<86400000)&&!store.get("useBrowser",false);
+function openApp(){try{sessionStorage.setItem("ll_appTap","1")}catch(e){}log("opening the Light Lab phone app");location.href=APP_URL}
 let wbShow=false; // "Show white" is what the strip shows (fine-tune sliders then update it live)
 let dev=null,chr=null,pending=null,connected=false,powered=(()=>{try{return JSON.parse(localStorage.getItem("ll_powered")??"true")!==false}catch(e){return true}})(),want=false,last="",attaching=false;
 // ===== Bluetooth link (rewritten 2026-12-06 after Cam: "everything's on a huge delay", "says connected but it isn't") =====
@@ -324,7 +326,7 @@ async function doAttach(d){attaching=true;try{
   if(powered&&current){last="";}else if(powered&&!current)resumeLook()}
   catch(e){chr=null;connected=false;throw e}
   finally{attaching=false}}
-async function connect(all){if(APP_GATE){showGate();log("opening the Light Lab phone app");location.href=APP_URL;return}if(!navigator.bluetooth){$("#nobt").hidden=false;return}
+async function connect(all){if(APP_GATE){showGate();openApp();return}if(!navigator.bluetooth){$("#nobt").hidden=false;return}
   if(connected){checkLink("tap");log("already connected to "+nick());return}
   // same strip as before: reconnect without the chooser (4 s cap so the tap still counts for the chooser if it fails)
   if(dev&&!reconnecting&&!all){want=true;try{await withTimeout(attach(dev),4000,"quick reconnect");if(connected)return}catch(e){log("quick reconnect failed: "+e.message)}}
@@ -739,11 +741,11 @@ $("#useLoc").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentP
 showSun();
 // app gate (2026-12-11): decide before any Bluetooth starts, so the browser copy never grabs the strip from the phone app
 function showGate(){$("#appGate").hidden=false;$("#hint").hidden=true;setStatus("Use the Light Lab app for your strip");$("#connect").textContent="Open app";$("#appGate").scrollIntoView({block:"start"})}
-$("#gateOpen").onclick=()=>{log("opening the Light Lab phone app");location.href=APP_URL};
+$("#gateOpen").onclick=()=>openApp();
 $("#gateWeb").onclick=()=>{store.set("useBrowser",true);log("using the browser copy (chosen)");location.reload()};
 if(ANDROID_WEB&&store.get("useBrowser",false))$("#backToAppRow").hidden=false;
-$("#backToApp").onclick=e=>{e.preventDefault();store.set("useBrowser",false);store.set("noApp",0);location.href=APP_URL};
-if(APP_GATE){showGate();setTimeout(()=>{try{location.href=APP_URL}catch(e){}},400)} // straight into the app when Chrome allows it; else the button
+$("#backToApp").onclick=e=>{e.preventDefault();store.set("useBrowser",false);store.set("noApp2",0);openApp()};
+if(APP_GATE)showGate(); // the app opens on a tap only: Chrome refuses an app launch without a tap and would follow the "no app" fallback
 renderMood();renderChips();renderLab();renderAll();showTab(store.get("tab","home"));autoReconnect();
 if(!NATIVE&&store.get("want",false)&&!navigator.bluetooth?.getDevices)setStatus("Tap Connect to relink your strip (one tap)");
 if(!NATIVE&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
