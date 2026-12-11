@@ -336,7 +336,8 @@ async function autoReconnect(){if(NATIVE)return;try{if(!navigator.bluetooth?.get
 // stable ids (name+vendor). v1 used index ids "t{i}_{slug}" -> migrate saved favorites / last / schedule once.
 // Cam 2026-12-10: "I'm really not a fan of the awareness ones" -> the whole Causes category is hidden (data kept in themes.js; remove the category from HIDDEN_CATS to bring it back)
 const HIDDEN_CATS=["🎗 Causes"];
-const THEMES=THEME_DATA.filter(t=>!HIDDEN_CATS.includes(t.c)).map(t=>{const r=LL.recipe(t);t.rBase=r;t.rFast=t.rf?LL.recipe(Object.assign({},t,{r0:t.rf})):null;return Object.assign(t,{r,tags:(t.n+" "+t.c+" "+t.v+" "+t.tr+" "+(t.ref||"")).toLowerCase()})});
+const HIDDEN_IDS=["police--light-lab"]; // Cam 2026-12-10: "I don't even want that as a theme" (data kept in themes.js)
+const THEMES=THEME_DATA.filter(t=>!HIDDEN_CATS.includes(t.c)&&!HIDDEN_IDS.includes(t.id)).map(t=>{const r=LL.recipe(t);t.rBase=r;t.rFast=t.rf?LL.recipe(Object.assign({},t,{r0:t.rf})):null;return Object.assign(t,{r,tags:(t.n+" "+t.c+" "+t.v+" "+t.tr+" "+(t.ref||"")).toLowerCase()})});
 const migrateId=id=>{const m=/^t(\d+)_/.exec(id||"");return m&&typeof THEME_V1_IDS!=="undefined"&&THEME_V1_IDS[+m[1]]?THEME_V1_IDS[+m[1]]:id};
 if(!store.get("idv2",false)){store.set("favs",store.get("favs",[]).map(migrateId));["last","schTheme"].forEach(k=>{const v=store.get(k);if(v)store.set(k,migrateId(v))});store.set("idv2",true)}
 // v3: cut/merged themes map to their closest replacement so no favorite disappears (idempotent; runs every load)
@@ -744,14 +745,16 @@ let nativeShow=false;
 if(NATIVE){
   $("#appMove").hidden=true;$("#chipHide").closest(".row").hidden=true;
   const call=(op,a)=>NATIVE.call(op,JSON.stringify(a||{}));
-  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b2"; // b2 (2026-12-10): strobe snapped to the frame grid + whiteness-weighted white balance: old banks re-render
+  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b3"; // b2 (2026-12-10): strobe snapped to the frame grid + whiteness-weighted white balance: old banks re-render
   const H=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
   const keyOf=(id,r,x,extra)=>"b"+ENGINE_V+"_"+H([id,JSON.stringify(r),(x||[]).join(","),JSON.stringify(prof),!!(r&&r.fast),extra||""].join("|"))+H(id+"~"+JSON.stringify(r));
   const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
   // one mood of one look -> frames, rendered with the same engine, mood recipe, warm tint and strip profile as the live path
   function job(key,mo,mk,o){const spd=o.realtime?1:MOODS[o.spdMood||mo].spd,dt=spd/FPS,n=Math.max(1,Math.round(o.secs*FPS)),buf=new Uint8Array(n*3),g=mk();let i=0,t=0;
     return{key,mo,n,buf,sent:0,xf:o.loopAt==null&&n>XF*3,loopStart:o.loopAt==null?(n>XF*3?XF:0):Math.min(n-1,Math.round(o.loopAt*FPS)),
-      step(max){const end=Math.min(n,i+max);LL.GRID.q=dt;try{for(;i<end;i++){let v=LL.toPWM(o.fx?g(t):moodColor(g(t),o.tint||mo),prof);if(Math.max(v[0],v[1],v[2])<3)v=[0,0,0];buf[i*3]=v[0];buf[i*3+1]=v[1];buf[i*3+2]=v[2];t+=dt}}finally{LL.GRID.q=0}return i>=n},
+      step(max){const end=Math.min(n,i+max);LL.GRID.q=dt;try{for(;i<end;i++){let v=LL.toPWM(o.fx?g(t):moodColor(g(t),o.tint||mo),prof);if(Math.max(v[0],v[1],v[2])<3)v=[0,0,0];
+          if(i>=2){const m2=Math.max(buf[i*3-6],buf[i*3-5],buf[i*3-4]),m1=Math.max(buf[i*3-3],buf[i*3-2],buf[i*3-1]),m0=Math.max(...v);if(m1>=40&&m1>2*Math.max(m2,m0))v=[buf[i*3-3],buf[i*3-2],buf[i*3-1]]} // min visible flash = 2 frames
+          buf[i*3]=v[0];buf[i*3+1]=v[1];buf[i*3+2]=v[2];t+=dt}}finally{LL.GRID.q=0}return i>=n},
       done:()=>i>=n,at:()=>i}}
   function flush(j,last){const upto=last?j.n:Math.min(j.at(),j.n-(j.xf?XF:0));if(upto>j.sent){NATIVE.bankChunk(j.key,j.mo,b64(j.buf.subarray(j.sent*3,upto*3)),j.sent);j.sent=upto}
     if(last&&!NATIVE.bankEnd(j.key,j.mo,j.n,j.loopStart))log("frame bank not saved: "+j.key)}
