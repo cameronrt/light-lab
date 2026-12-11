@@ -611,7 +611,7 @@ function calMatch(step){const M=MATCH[step],lin=LL.hexLin(M.ref);if(cal.timer)cl
     let P=P0;
     if(step==="white"){ // Cam 2026-12-10 "that's not the right white color showing on the strip still again": a LOCAL white fix left
       // near-whites (Reading cream 230,186,114) on the old bluer balance (MEASURED). White is the strip's white balance: gains.
-      const isW=L=>L.at.every(v=>v>0.999);P=LL.normProfile(Object.assign({},P0,{gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:(P0.loc||[]).filter(L=>!isW(L))}))}
+      const isW=L=>L.at.every(v=>v>0.999);P=LL.normProfile(Object.assign({},P0,{wb:2,gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:(P0.loc||[]).filter(L=>!isW(L))}))}
     else{const ml=Math.max(...lin),at=lin.map(v=>v/ml),lv=step==="dim"?ml:undefined,loc=(P0.loc||[]).map(L=>Object.assign({},L,{at:L.at.slice(),m:L.m.slice()}));
       let L=loc.find(L=>L.at.every((v,i)=>Math.abs(v-at[i])<1e-3)&&(L.lv||1)===(lv||1));
       if(!L){L={at,m:[1,1,1]};if(lv)L.lv=lv;loc.push(L)}const raw=LL.rawPWM(lin,P0);for(let c=0;c<3;c++)if(raw[c]>0&&T[c]!==b[c])L.m[c]*=Math.max(T[c],0.4)/raw[c];P=LL.normProfile(Object.assign({},P0,{loc}))}
@@ -653,8 +653,11 @@ function fixUndoUI(){const g=store.get("fixStart",null),row=$("#calFixRow");if(!
   if(g&&!cal){if(!u){u=document.createElement("button");u.id="calFixUndo";row.append(u)}u.textContent="Undo the unfinished "+(MATCH[g.step]?MATCH[g.step].name:"color")+" fix";
     u.onclick=()=>{saveProf(g.p);try{localStorage.removeItem("ll_fixStart")}catch(e){}log("unfinished fix undone");u.remove();$("#calSum").textContent=calSummary()}}else if(u&&!g)u.remove()}
 setTimeout(fixUndoUI,0);
+(function wbByWhiteness(){try{if(prof.src!=="calibrated"||prof.wb===2)return;const d=LL.DEFAULT_PROFILE.gain;if(prof.gain.every((g,i)=>Math.abs(g-d[i])<0.02))return;
+  const keep=holdBytes(prof);let P=LL.normProfile(Object.assign({},prof,{wb:2}));P=holdOthers(P,keep,"white");saveProf(P);
+  log("white balance now applies by whiteness: pure blue "+LL.toPWM([0,0,1],P).join(",")+", pure green "+LL.toPWM([0,1,0],P).join(",")+"; white/orange/violet/brown kept")}catch(e){log("wb migration failed: "+e.message)}})();
 (function whiteToGains(){try{const isW=L=>L.at.every(v=>v>0.999);if(!prof.loc||!prof.loc.some(isW))return;const keep=holdBytes(prof),T=keep.white;
-  let P=LL.normProfile(Object.assign({},prof,{gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:prof.loc.filter(L=>!isW(L))}));P=holdOthers(P,keep,"white");
+  let P=LL.normProfile(Object.assign({},prof,{wb:2,gain:T.map(v=>Math.min(1,Math.max(0.1,v/255))),loc:prof.loc.filter(L=>!isW(L))}));P=holdOthers(P,keep,"white");
   saveProf(P);log("white "+T.join(",")+" moved into the white balance (gains "+P.gain.map(g=>Math.round(g*100)).join("/")+"), so near-white colors follow it");
   if(typeof resumeLook==="function"&&!cal)setTimeout(resumeLook,300)}catch(e){log("white migration failed: "+e.message)}})();
 $("#calFixWhite").onclick=()=>calFix("white");$("#calFixOrange").onclick=()=>calFix("orange");$("#calFixViolet").onclick=()=>calFix("violet");$("#calFixBrown").onclick=()=>calFix("dim");
@@ -735,14 +738,14 @@ let nativeShow=false;
 if(NATIVE){
   $("#appMove").hidden=true;$("#chipHide").closest(".row").hidden=true;
   const call=(op,a)=>NATIVE.call(op,JSON.stringify(a||{}));
-  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b1";
+  const FPS=20,BANK_S=600,XF=40,ENGINE_V="b2"; // b2 (2026-12-10): strobe snapped to the frame grid + whiteness-weighted white balance: old banks re-render
   const H=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
   const keyOf=(id,r,x,extra)=>"b"+ENGINE_V+"_"+H([id,JSON.stringify(r),(x||[]).join(","),JSON.stringify(prof),!!(r&&r.fast),extra||""].join("|"))+H(id+"~"+JSON.stringify(r));
   const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
   // one mood of one look -> frames, rendered with the same engine, mood recipe, warm tint and strip profile as the live path
   function job(key,mo,mk,o){const spd=o.realtime?1:MOODS[o.spdMood||mo].spd,dt=spd/FPS,n=Math.max(1,Math.round(o.secs*FPS)),buf=new Uint8Array(n*3),g=mk();let i=0,t=0;
     return{key,mo,n,buf,sent:0,xf:o.loopAt==null&&n>XF*3,loopStart:o.loopAt==null?(n>XF*3?XF:0):Math.min(n-1,Math.round(o.loopAt*FPS)),
-      step(max){const end=Math.min(n,i+max);for(;i<end;i++){let v=LL.toPWM(o.fx?g(t):moodColor(g(t),o.tint||mo),prof);if(Math.max(v[0],v[1],v[2])<3)v=[0,0,0];buf[i*3]=v[0];buf[i*3+1]=v[1];buf[i*3+2]=v[2];t+=dt}return i>=n},
+      step(max){const end=Math.min(n,i+max);LL.GRID.q=dt;try{for(;i<end;i++){let v=LL.toPWM(o.fx?g(t):moodColor(g(t),o.tint||mo),prof);if(Math.max(v[0],v[1],v[2])<3)v=[0,0,0];buf[i*3]=v[0];buf[i*3+1]=v[1];buf[i*3+2]=v[2];t+=dt}}finally{LL.GRID.q=0}return i>=n},
       done:()=>i>=n,at:()=>i}}
   function flush(j,last){const upto=last?j.n:Math.min(j.at(),j.n-(j.xf?XF:0));if(upto>j.sent){NATIVE.bankChunk(j.key,j.mo,b64(j.buf.subarray(j.sent*3,upto*3)),j.sent);j.sent=upto}
     if(last&&!NATIVE.bankEnd(j.key,j.mo,j.n,j.loopStart))log("frame bank not saved: "+j.key)}

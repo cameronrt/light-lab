@@ -206,7 +206,13 @@ const LL = (() => {
         if (t - s.t0 > on + s.gap) { s.t0 = t; s.i++; s.gap = rnd(minGap, Math.max(minGap, P.gapMax ?? 0.8)); }
         return t - s.t0 < on ? P.cols[s.i % P.cols.length] : BLACK;
       }
-      const r = Math.min(P.rate, P.fast ? 12 : 3), per = 1 / r, i = Math.floor(t / per), f = t % per; return f < Math.min(on, per * 0.5) ? P.cols[i % P.cols.length] : BLACK;
+      const r = Math.min(P.rate, P.fast ? 12 : 3), per = 1 / r;
+      if (GRID.q > 0) { // Cam 2026-12-10 "police strobe used to work": banks play at 20 frames/s, and a 0.08 s flash landed on 1 OR 2
+        // frames (MEASURED), so flashes stuttered. Snap to whole frames: each flash >= 2 frames (100 ms), the period a whole number
+        // of frames, never faster than the cap (3/s -> 7 frames = 2.86/s).
+        const q = GRID.q, fi = Math.round(t / q), pf = Math.max(Math.ceil(per / q - 1e-9), 3), of = Math.min(Math.max(2, Math.round(on / q)), Math.floor(pf / 2));
+        const i = Math.floor(fi / pf); return fi - i * pf < of ? P.cols[i % P.cols.length] : BLACK; }
+      const i = Math.floor(t / per), f = t % per; return f < Math.min(on, per * 0.5) ? P.cols[i % P.cols.length] : BLACK;
     },
     random: (t, s, P) => { const per = P.hold + P.fade, k = Math.floor(t / per); if (s.k !== k) { s.k = k; s.a = s.b || P.cols[0]; if (P.bo && Math.random() < P.bo) { s.b = BLACK; } else { let j; do { j = Math.floor(Math.random() * P.cols.length); } while (P.cols.length > 1 && P.cols[j] === s.a); s.b = P.cols[j]; } } const f = t - k * per; return scale(P.fade ? (f < P.fade ? mix(s.a, s.b, ease(f / P.fade)) : s.b) : s.b, P.level); },
     rainbow: (t, s, P) => (P.cols.length > 2 ? M.progression(t, s, P) : scale(hue(t / P.per, 1, 1), P.level)),
@@ -808,6 +814,7 @@ const LL = (() => {
       return c;
     };
   }
+  const GRID = { q: 0 }; // set by the app while it renders frame banks (seconds of engine time per frame); 0 = real-time
   const toSRGBHex = c => "#" + c.map(v => Math.round(255 * l2s(Math.min(1, v))).toString(16).padStart(2, "0")).join("");
   // ---------- strip color profile ("Match my strip", round 2) ----------
   // Why: the phone screen is an sRGB display; the strip is three raw LED dies whose wiring order, relative
@@ -852,19 +859,29 @@ const LL = (() => {
     if (!validOrder(q.order)) q.order = d.order;
     q.gain = [0, 1, 2].map(i => { const v = +(q.gain || [])[i]; return isFinite(v) && v > 0 ? Math.min(1, Math.max(0.1, v)) : d.gain[i]; });
     q.gamma = [0, 1, 2].map(i => { const v = +(q.gamma || [])[i]; return isFinite(v) && v > 0 ? Math.min(1.6, Math.max(0.4, v)) : 1; });
+    if (q.wb !== 2) delete q.wb;
     if (q.pts) { q.pts = normPts(q.pts); if (!q.pts.some(a => a.length)) delete q.pts; }
     if (q.loc) { q.loc = (Array.isArray(q.loc) ? q.loc : []).filter(L => L && Array.isArray(L.at) && Array.isArray(L.m) && L.at.length === 3 && L.m.length === 3)
       .map(L => { const o = { at: L.at.map(v => Math.min(1, Math.max(0, +v || 0))), m: L.m.map(v => { v = +v; return isFinite(v) ? Math.min(50, Math.max(1e-4, v)) : 1; }) }; if (+L.lv > 0 && +L.lv < 1) o.lv = +L.lv; return o; }); if (!q.loc.length) delete q.loc; }
     return q;
   };
   const chanOut = (p, c, x) => { x = Math.max(0, x); const g = p.gamma[c] === 1 ? x : Math.pow(x, p.gamma[c]); return g * (p.pts ? curveM(p.pts[c], x) : 1) * p.gain[c]; };
+  // White balance by whiteness (wb: 2). Cam 2026-12-10 "all of the sequencing is now off ... the police strobe used to work": his
+  // white 241,118,60 as plain gains made every pure blue 60/255 (MEASURED: Police blue flash 240 -> 60) and pure green 118.
+  // A strip's white balance only matters where channels mix into white: weight w = sqrt(min/max) of the color (1 = white,
+  // 0 = a pure primary), effective gain = 1 - w*(1 - gain). Pure red/green/blue keep full strength; white gets the full balance.
+  const wbP = (p, lin) => { if (p.wb !== 2) return p; const mx = Math.max(lin[0], lin[1], lin[2]); if (!(mx > 0)) return p;
+    const w = Math.sqrt(Math.max(0, Math.min(lin[0], lin[1], lin[2])) / mx); if (w >= 0.9999) return p;
+    return Object.assign({}, p, { gain: p.gain.map(g => 1 - w * (1 - g)) }); };
   const toPWM = (lin, prof) => { // logical linear RGB -> the 3 bytes in the strip's slot order
-    const p = prof || DEFAULT_PROFILE, lm = locMult(p, lin), v = [0, 1, 2].map(c => Math.max(0, Math.min(255, Math.round(chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255))));
+    const p = wbP(prof || DEFAULT_PROFILE, lin), lm = locMult(p, lin), v = [0, 1, 2].map(c => Math.max(0, Math.min(255, Math.round(chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255))));
     return [0, 1, 2].map(i => v[CH[p.order[i]]]);
   };
-  const rawPWM = (lin, prof) => { const p = prof || DEFAULT_PROFILE, lm = locMult(p, lin); return [0, 1, 2].map(c => chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255); }; // logical R,G,B before rounding/clamp
+  const rawPWM = (lin, prof) => { const p = wbP(prof || DEFAULT_PROFILE, lin), lm = locMult(p, lin); return [0, 1, 2].map(c => chanOut(p, c, lin[c]) * (lm ? lm[c] : 1) * 255); }; // logical R,G,B before rounding/clamp
   const fromPWM = (bytes, prof) => { // inverse: what linear light the profile says the strip emits for these bytes
-    const p = prof || DEFAULT_PROFILE; if (p.loc) { const q = Object.assign({}, p); delete q.loc; let est = fromPWM(bytes, q); // undo the hue fix: 2 fixed-point passes
+    const p = prof || DEFAULT_PROFILE;
+    if (p.wb === 2) { const q = Object.assign({}, p); delete q.wb; let est = fromPWM(bytes, q); // undo the whiteness-weighted gains: fixed point
+      for (let k = 0; k < 4; k++) est = fromPWM(bytes, Object.assign({}, q, { gain: wbP(p, est).gain })); return est; } if (p.loc) { const q = Object.assign({}, p); delete q.loc; let est = fromPWM(bytes, q); // undo the hue fix: 2 fixed-point passes
       for (let k = 0; k < 2; k++) { const lm = locMult(p, est), ord = [0, 0, 0]; [0, 1, 2].forEach(i => { ord[i] = Math.min(255, bytes[i] / (lm ? lm[CH[p.order[i]]] : 1)); }); est = fromPWM(ord, q); } return est; }
     const v = [0, 0, 0]; [0, 1, 2].forEach(i => { v[CH[p.order[i]]] = bytes[i]; });
     return v.map((b, c) => { const y = b / 255; if (y <= 0) return 0; if (y >= chanOut(p, c, 1)) return 1;
@@ -876,6 +893,6 @@ const LL = (() => {
   const themeHexes = (r, x) => x.map((h, i) => { if (h.toUpperCase() === "#000000") return "#000000"; if (r && r.dc && r.dc[i] != null) { const c0 = hexLin(h), m = Math.max(...c0); return toSRGBHex(m > 0 ? c0.map(v => v / m * Math.pow(Math.min(r.dc[i], Math.pow(m, 1 / 2.2)), 2.2)) : c0); } const nm = namedMode(h, i, r); if (nm === "deep") return toSRGBHex(deepColor(h)); if (nm === "true") return toSRGBHex(trueColor(h));
     let c = (r && (r.tc === true || (Array.isArray(r.tc) && r.tc.includes(i)))) ? trueColor(h) : ledColor(h);
     if (r && FLOOR_M.has(r.m) && !r.dim) c = readable(c, r.minP ?? 0.55); return toSRGBHex(c); });
-  return { curveM, rawPWM, xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
+  return { GRID, curveM, rawPWM, xfade, mixArc, hueGap, NEIGHBOR, XF_DIP, NAMED, TEX: Object.keys(TEX), DEFAULT_PROFILE, normProfile, toPWM, fromPWM, stripHex, themeHexes, build, parse, recipe, ledColor, mix, mixOK, hexLin, breathCurve, toSRGBHex, scale, lum, chroma, toLab, motions: Object.keys(M), overlays: Object.keys(O) };
 })();
 if (typeof module !== "undefined") module.exports = LL;
